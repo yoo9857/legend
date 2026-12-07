@@ -17,9 +17,12 @@ spec = json.loads(Path(sys.argv[1]).read_text())
 kit = spec['art']['kit']
 kit_path = root / 'data' / f'arena-kit-{kit}.csv'
 theme = None
+modern = None
 if kit_path.is_file():
     with kit_path.open(encoding='utf-8-sig',newline='') as kit_file:
-        theme=next(json.loads(row['spec']) for row in csv.DictReader(kit_file) if row['kind']=='ground')
+        settings={r['kind']:json.loads(r['spec']) for r in csv.DictReader(kit_file) if r['kind'] in ('ground','round2')}
+        theme=settings['ground']
+        modern=settings.get('round2')
 atlas = root / 'src/client/arena-atlases' / f'{kit}.ts'
 source = atlas.read_text(encoding='utf8')
 ground = json.loads(re.search(r'ARENA_GROUND = (.*);', source)[1])
@@ -202,10 +205,45 @@ def theme_ground(x,y):
             shore=np.exp(-((d-.92)/.041)**2)
             glint+=13*shore+17*ice_cracks-8*d
         color=color*(1-water[...,None])+(tint+(glint+4*chips)[...,None])*water[...,None]
+    if modern:
+        contrast=modern.get('groundContrast',34)
+        macro=noise(x+y*.19,y-x*.16,.47)
+        grooves=noise(x*.66+y*.26,y*1.51,4.2)
+        color+=(contrast*(.64*broad+.42*macro+.29*grooves+.17*grit)-6)[...,None]
+        if mode=='flagstone':
+            centre=theme.get('court',[32,30,13,11])
+            cx,cy,rx,ry=centre
+            edge_dist=np.hypot((x-cx)/rx,(y-cy)/ry)+.04*broad
+            bond,tone=bed(fractures,x+.20*mid,y+.21*broad)
+            joint=clip(1-bond/.071)
+            lip=np.exp(-((bond-.10)/.067)**2)
+            coverage=clip((1.12-edge_dist)*5)
+            color+=(coverage*(19*tone-39*joint+18*lip-11*grit))[...,None]
+        if theme.get('mineral'):
+            molten=theme['mineral']
+            for px,py,qx,qy,w in molten['lines']:
+                if np.min(x)>max(px,qx)+2 or np.max(x)<min(px,qx)-2 or np.min(y)>max(py,qy)+2 or np.max(y)<min(py,qy)-2: continue
+                a,b=qx-px,qy-py
+                t=clip(((x-px)*a+(y-py)*b)/(a*a+b*b))
+                d=np.hypot(x-px-a*t+.095*np.sin(t*70)+.08*mid,y-py-b*t+.115*np.sin(t*86)+.09*chips)
+                halo=np.exp(-(d/(w*4.8))**2)*.45
+                core=np.exp(-(d/w)**2)*clip(.76+.36*chips)
+                color=color*(1-halo[...,None])+np.array(molten['halo'])*halo[...,None]
+                color=color*(1-core[...,None])+np.array(molten['core'])*core[...,None]
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
     color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
-    if exterior.any():
+    if exterior.any() and modern:
+        extent=clip((edge+modern.get('edgeDepth',10)+.8)/modern.get('edgeDepth',10))
+        landform=noise(x+y*.16,y-x*.20,.20)
+        ridge=noise(x*.54+y*.31,y*1.68+2.3*landform,1.20)
+        rib=np.sin((x-y*.7)*.73+landform*2.2)
+        detail=(30*landform+24*ridge+11*rib+7*chips)
+        mass=clip(.6+landform*.82+ridge*.47)
+        beyond=outside+(color-outside)*extent[...,None]**1.1
+        beyond+=((detail-19*mass)*extent**.42*modern.get("edgeContrast",1))[...,None]
+        color[exterior]=beyond[exterior]
+    elif exterior.any():
         extent=clip((edge+4.1)/3.9)
         distant=outside+(color-outside)*extent[...,None]**.88
         distant+= ((chips+mid)*5*extent)[...,None]
@@ -302,12 +340,13 @@ contact[:,:,:3]=(4,7,9)
 contact[:,:,3]=alpha
 Image.fromarray(contact).save(out/f'{kit}_contact.png')
 
-base=Image.open(Path(sys.argv[2]) if len(sys.argv)>2 else out/f'{kit}_brazier.png').convert('RGBA')
-w,h,ax,ay,layer=meta['brazier']
+if 'brazier' in meta:
+    base=Image.open(Path(sys.argv[2]) if len(sys.argv)>2 else out/f'{kit}_brazier.png').convert('RGBA')
+    w,h,ax,ay,layer=meta['brazier']
 scale=width/math.sqrt(2)*2
-rim=ay*2-scale*.866*1.20
+rim=ay*2-scale*.866*1.20 if 'brazier' in meta else 0
 top=math.ceil(scale*.98)
-for frame in range(8):
+for frame in range(8 if 'brazier' in meta else 0):
     phase=frame*math.tau/8
     img=Image.new('RGBA',(base.width,base.height+top))
     img.alpha_composite(base,(0,top))

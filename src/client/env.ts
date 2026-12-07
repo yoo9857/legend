@@ -72,6 +72,8 @@ function lightProp(p: MapProp, img: HTMLImageElement, x: number, y: number, w: n
   return surface.canvas;
 }
 
+const TILE_OVERHEAD = 62;
+export type EnvEye = { x: number; y: number; depth: number };
 type Sprite = { depth: number; draw: () => void };
 
 export function envSprites(
@@ -86,6 +88,7 @@ export function envSprites(
   root = '/assets/env/',
   cave = false,
   lighting?: EnvLighting,
+  canopy?: {keys: string[]; occupants: EnvEye[]},
 ): { under: Sprite[]; sorted: Sprite[] } {
   const under: Sprite[] = [];
   const sorted: Sprite[] = [];
@@ -99,7 +102,9 @@ export function envSprites(
     const wall = cave && p.key.startsWith('wall_');
     const depth = p.x + p.y + (wall ? 0.65 : 0);
     const hides = !!me && layer > 0 && depth > me.depth && me.x > x + w * (cave ? .02 : .15) && me.x < x + w * (cave ? .98 : .85) && me.y > y && me.y - (cave ? 78 : 40) < y + h - (cave ? 0 : 10);
-    const s = { depth, draw: () => drawProp(ctx, p, x, y, w, h, hides && !cave ? .4 : 1, root, hides && cave ? me : undefined, lighting) };
+    const overlap = canopy?.keys.includes(p.key) && canopy.occupants.some(a =>
+      depth > a.depth && a.x > x+w*.12 && a.x < x+w*.88 && a.y-TILE_OVERHEAD < y+h && a.y > y+h*.35);
+    const s = { depth, draw: () => drawProp(ctx, p, x, y, w, h, overlap ? .36 : hides && !cave ? .4 : 1, root, hides && cave ? me : undefined, lighting) };
     (layer === 0 ? under : sorted).push(s);
   }
   return { under, sorted };

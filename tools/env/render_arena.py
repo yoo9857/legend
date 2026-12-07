@@ -545,7 +545,37 @@ def kit_shape(record,materials,seed):
     a=math.radians(yaw)
     def pt(px,py,pz):
         return (x+px*math.cos(a)-py*math.sin(a),y+px*math.sin(a)+py*math.cos(a),z+pz)
-    if shape in ('rock','snow','moss'):
+    if shape in ('rift_boulder','ridge_rock'):
+        side=-1 if x<0 else 1
+        levels=29
+        steps=40
+        verts=[]
+        faces=[]
+        for j in range(levels):
+            t=j/(levels-1)
+            shell=max(.05,(1-t**4)**.45)
+            hw=w*.5*shell
+            hd=d*.5*shell
+            for k in range(steps):
+                angle=k*math.tau/steps
+                u=math.cos(angle)
+                depth=math.sin(angle)
+                ridge=fractal(Vector((u*2.8+seed,depth*2,t*4.8)),.95,2.1,3)
+                flare=1+.08*ridge+.066*math.sin(angle*7+t*11)+.048*math.sin(angle*13)
+                ip=side*u
+                xx=hw*flare*u
+                if shape=='rift_boulder' and ip<-.18:
+                    xx=side*max(-abs(x)+.45+.15*math.sin(t*10+seed),side*xx)
+                yy=hd*flare*depth + .16*math.sin(t*8+seed)
+                zz=h*t+.12*math.sin(angle*5+t*10)*min(1,4*t)*shell
+                verts.append(pt(xx,yy,zz))
+                if j:
+                    a0=(j-1)*steps+k
+                    a1=(j-1)*steps+(k+1)%steps
+                    faces.append((a0,a1,a1+steps,a0+steps))
+        faces.extend([tuple(range(steps-1,-1,-1)),tuple(range((levels-1)*steps,levels*steps))])
+        mesh('Broken grey granite mass',verts,faces,mat)
+    elif shape in ('rock','snow','moss'):
         shale(shape,pt(0,0,h*.38),(w*.54,d*.54,h*.59),seed,3,mat)
         if shape!='rock':
             shale('Surface drape',pt(.015,0,h*.73),(w*.53,d*.53,h*.23),seed+5,2,snow if shape=='snow' else foliage)
@@ -578,6 +608,11 @@ def kit_shape(record,materials,seed):
                 n=Vector((-math.sin(phi+a),math.cos(phi+a),.11))*w*.14*(1-j/12)
                 mid=v+Vector(branch[j+1])-v
                 mesh('Paired fern frond',[v,v+n,mid,v-n],[(0,1,2,3)],mat)
+    elif shape=='candle':
+        column(mat,z,[(0,w*.29,d*.29,0,0),(h*.06,w*.46,d*.46,0,0),(h*.18,w*.35,d*.35,0,0),(h*.24,w*.25,d*.25,0,0)],'Earthen candle saucer',(x,y),14)
+        column(materials.get('paper',highlight),z,[(h*.18,w*.17,d*.17,0,0),(h*.65,w*.13,d*.13,.009,0),(h*.72,w*.13,d*.13,-.004,0)],'Dripped tallow',(x,y),12)
+        strand('Burnt wick',[pt(0,0,h*.68),pt(.008,0,h*.79)],w*.018,dark)
+        column(glow,z,[(h*.73,w*.022,d*.023,0,0),(h*.81,w*.075,d*.075,0,0),(h*.95,w*.034,d*.034,.008,0),(h,w*.006,d*.006,.014,0)],'Tallow flame',(x,y),9)
     elif shape=='roof':
         plate_roof(x,y,z,w,d,h,a,mat,highlight)
     elif shape=='hut':
@@ -651,7 +686,54 @@ def kit_shape(record,materials,seed):
     else:
         raise ValueError(shape)
 
-def kit_walls(profile,ms):
+def sculpt_edge(profile,ms,k,axis,low):
+    style=profile['type']
+    along=axis=='x'
+    def local(u,v,z):return (u,-v,z) if along else (v,-u,z)
+    def form(kind,u,v,z,w,d,h,m,angle=0,seed=0):
+        x,y,z=local(u,v,z)
+        kit_shape([kind,x,y,z,w,d,h,angle+(0 if along else 90),m],ms,seed)
+    heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
+    h=heights[k%len(heights)]
+    if low:
+        spread=profile.get('toe',[.42,.55,.36,.31])
+        for j in range(len(spread)):
+            u=-3.7+(j+.5)*7.4/len(spread)
+            v=.32*math.cos(k*.8+j*1.9)
+            form(profile.get('toeShape','rock'),u,v,-.18,8.2*profile.get('toeGap',1)/len(spread),1.03,spread[(k+j)%len(spread)],'rock',13*math.sin(k+j),k*43+j)
+        return
+    if style=='megalith':
+        form('slab',.14,-.49,-.18,8.40,1.15,.61,'basalt',0,k)
+        for j in range(2+k%3):
+            u=[-3.02,-1.66,2.91][j] if k==1 else -2.71+j*(5.4/(1+k%3))+.18*math.sin(k+j)
+            hh=h*([1.24,.31,.82][j] if k==1 else .75+.31*math.sin(1.7*j+k*.66)**2)
+            form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
+            form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
+            if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='vein':
+        for j in range(5):
+            u=-3.55+j*1.73
+            hh=h*(.63+.38*math.sin(k*.71+j*1.28)**2)
+            form('ridge_rock',u,-.25,-.23,2.65,2.58,hh,'fault' if j%2 else 'rock',20*math.sin(j-.7*k),k*12+j)
+            first=[local(u-.99+t*1.93,.90+.14*math.sin(t*8+j),.55+t*hh*.49+.1*math.sin(t*20)) for t in (i/21 for i in range(22))]
+            strand('Bright mineral fault',first,.038,ms['glow'])
+            strand('Branching ore deposit',[first[9],local(u+.05,.95,hh*.31),local(u+.55,.86,hh*.29)],.021,ms['glow'])
+            if j%2:form('crystal',u,.24,-.11,.56,.50,hh*.28,'ore',25*j,k+j)
+    elif style=='forest':
+        form('moss',0,-.46,-.12,8.15,2.30,.90,'rock',0,k)
+        for j in range(2+k%3):
+            u=-3.2+j*6.4/(1+k%3)
+            form('katsura',u,-.83,-.03,1.6+j*.1,1.6,h*(.75+.23*math.sin(k+j)**2),'foliage',0,k*5+j)
+        for j in range(6):
+            form('fern',-3.6+j*1.48,.26,.06,.71,.59,.37,'foliage',j*23,k+j)
+    else:
+        for j in range(5):
+            u=-3.5+j*1.75
+            hh=h*(.61+.39*math.sin(k+j*.85)**2)
+            form('rock',u,-.22,-.21,2.56,2.2,hh,'rock',12*math.sin(k+j),k*5+j)
+            if j%2:form('rock',u,.31,-.13,1.15,.95,hh*.29,'stone',0,k+j)
+
+def kit_walls(profile,ms,modern=False):
     global rock
     rock=ms['rock']
     edge=profile['type']
@@ -661,7 +743,9 @@ def kit_walls(profile,ms):
             def local(u,v,z): return (u,-v,z) if along else (v,-u,z)
             def angle(): return 0 if along else 90
             for low in (False,True):
-                if edge in ('palisade','drywall'):
+                if modern:
+                    sculpt_edge(profile,ms,k,axis,low)
+                elif edge in ('palisade','drywall'):
                     for j in range(12):
                         u=-3.78+j*.687
                         x,y,z=local(u,.23*math.sin(j*3+k),-.13)
@@ -715,7 +799,16 @@ def kit_walls(profile,ms):
         sprite('wall_corner_'+corner)
 
 def shared_kit(rows):
-    settings={r['kind']:json.loads(r['spec']) for r in rows if r['kind'] in ('palette','edge')}
+    settings={r['kind']:json.loads(r['spec']) for r in rows if r['kind'] in ('palette','edge','round2')}
+    round2=settings.get('round2')
+    if round2 and round2.get('sun'):
+        key=next(o for o in scene.objects if o.name=='Warm upper-left key')
+        style=round2['sun']
+        key.rotation_euler=Vector(style['direction']).to_track_quat('-Z','Y').to_euler()
+        key.data.color=style['color']
+        key.data.energy=style['energy']
+        other=next(o for o in scene.objects if o.name=='Cool rim')
+        if 'fillColor' in style: other.data.color=style['fillColor']
     edge=settings['edge']['type']
     if edge=='strata':
         for ob in scene.objects:
@@ -728,12 +821,14 @@ def shared_kit(rows):
                 ob.data.energy=1.30
                 ob.data.color=(.66,.76,.90)
     ms=kit_palette(settings['palette'],edge)
-    kit_walls(settings['edge'],ms)
+    kit_walls(settings['edge'],ms,bool(round2))
     for r in rows:
         if r['kind']!='prop': continue
         for i,record in enumerate(json.loads(r['spec'])):
             kit_shape(record,ms,i)
         sprite(r['key'],int(r['layer']))
+    if round2:
+        return round2
     column(ms['stone'],0,[(0,.40,.40,0,0),(.20,.44,.44,0,0),(.29,.32,.32,0,0),(.82,.24,.24,0,0),(.95,.36,.36,0,0)],'Stone lantern foot',sides=8)
     bowl(0,0,.90,.51,ms['metal'])
     for j in range(6):
@@ -741,16 +836,24 @@ def shared_kit(rows):
         column(ms['metal'],.95,[(0,.04,.04,0,0),(.25,.039,.039,.2*math.cos(a),.2*math.sin(a))],'Iron lip brace',(.28*math.cos(a),.28*math.sin(a)))
     sprite('brazier')
 
+round2=None
 kit_path=root/'data'/f'arena-kit-{kit}.csv'
 if kit_path.is_file():
     with kit_path.open(encoding='utf-8-sig',newline='') as kit_file:
-        shared_kit(list(csv.DictReader(kit_file)))
+        round2=shared_kit(list(csv.DictReader(kit_file)))
 elif spec['stage']==7:
     old_cave_kit()
 else:
     raise FileNotFoundError(kit_path)
-chunks=[f'{x}_{y}' for y in range(-1,math.ceil(size*height/chunk)+1) for x in range(-1,math.ceil(size*width/chunk)+1) if abs((x+.5)*chunk-ox)/width+abs((y+.5)*chunk-oy-size*height/2)/height < size/2+4+chunk/(2*width)+chunk/(2*height)]
+extent=round2.get('edgeDepth',10) if round2 else 4
+margin=math.ceil(extent*width/chunk) if round2 else 1
+chunks=[f'{x}_{y}' for y in range(-margin,math.ceil(size*height/chunk)+margin) for x in range(-margin,math.ceil(size*width/chunk)+margin) if abs((x+.5)*chunk-ox)/width+abs((y+.5)*chunk-oy-size*height/2)/height < size/2+extent+chunk/(2*width)+chunk/(2*height)]
 sprite_json=json.dumps(meta,separators=(',',':'))
 ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=(',',':'))
 (root/'src'/'client'/'arena-atlases'/f'{kit}.ts').write_text(f'export const ARENA_SPRITES: Record<string, [number, number, number, number, number]> = {sprite_json};\n\nexport const ARENA_GROUND = {ground_json};\n\nexport const CLIFF_SPAN = {cliff_span};\nexport const CLIFF_VARIANTS = {cliff_variants};\n',encoding='utf-8',newline='\n')
+if round2:
+    atlas=root/'src'/'client'/'arena-atlases'/f'{kit}.ts'
+    with atlas.open('a',encoding='utf-8',newline='\n') as f:
+        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature') if n in round2}
+        f.write('\nimport type { Round2Art } from "../arena-atlas.ts";\n\nexport const ARENA_ROUND2: Round2Art = '+json.dumps(client,separators=(',',':'))+';\n')
 print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)

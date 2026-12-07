@@ -2,7 +2,7 @@ import { STAGE_FLOOR } from '../data/saga.ts';
 import type { GameMap, MapProp } from '../sim/map.ts';
 import { ARENA_ATLASES, type ArenaAtlas } from './arena-atlas.ts';
 import { ARENA_ART_SETTINGS } from './arena-art-data.ts';
-import { drawEnvGround, envSprites, type EnvLighting } from './env.ts';
+import { drawEnvGround, envSprites, type EnvLighting, type EnvEye } from './env.ts';
 import { ISO_H, ISO_W, TILE } from './sprites.ts';
 
 type Point = { x: number; y: number };
@@ -22,7 +22,7 @@ export type ArenaSettings = {
   clusters: Cluster[];
 };
 type Arena = { settings: ArenaSettings; atlas: ArenaAtlas; root: string };
-type Layout = { props: MapProp[]; fires: MapProp[]; obstacles: Point[] };
+type Layout = { props: MapProp[]; groundProps: MapProp[]; fires: MapProp[]; obstacles: Point[] };
 
 const arenaByStage = new Map<number, Arena>();
 export function arenaArt(map: GameMap, floor: number): Arena | undefined {
@@ -51,7 +51,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
     if (ARENA_SPRITES[key]?.[4] && map.tiles[Math.floor(y) * map.w + Math.floor(x)] !== 0) return;
     const prop = { key, x, y };
     props.push(prop);
-    if (key === 'brazier') fires.push(prop);
+    if (key === 'brazier' || arena.atlas.ARENA_ROUND2?.lightKeys?.includes(key)) fires.push(prop);
   };
   for (const axis of ['x', 'y']) {
     const alongX = axis === 'x';
@@ -65,6 +65,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
         let k = (hash >>> 10) % CLIFF_VARIANTS;
         if (k === last) k = (k + 1 + hash % (CLIFF_VARIANTS - 1)) % CLIFF_VARIANTS;
         last = k;
+        if (!near && arena.atlas.ARENA_ROUND2?.wallFeature?.some(([side,at]) => side === axis && Math.abs(mid-at) < CLIFF_SPAN/2)) continue;
         add('wall_' + (near ? 'low_' : '') + axis + k, alongX ? mid : edge, alongX ? edge : mid);
       }
     }
@@ -108,9 +109,38 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
     add(filler[form],p.x,p.y);
   }
   for (const cluster of arena.settings.clusters) if (cluster[0] === 'fixed') lay(cluster);
-  const layout = { props, fires, obstacles };
+  const groundProps: MapProp[] = [];
+  const detail = arena.atlas.ARENA_ROUND2;
+  if (detail?.flat?.length && detail.flatStride) {
+    const flat = detail.flat.filter(key => ARENA_SPRITES[key]?.[4] === 0);
+    const seeds: { rank: number; noise: number; x: number; y: number }[] = [];
+    let walkable = 0;
+    for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+      if (!map.tiles[y * map.w + x]) continue;
+      walkable++;
+      const v = variation(x,y);
+      const centre = Math.hypot(x+.5-map.spawn.x,y+.5-map.spawn.y);
+      const shore = Math.min(x,y,map.w-1-x,map.h-1-y);
+      const density = Math.sin(x*.37+Math.cos(y*.20)*2.3)*.21+Math.cos(y*.42)*.17;
+      const rank = (v >>> 12) / 1048576 + density + Math.max(0,1-shore/14)*.23 - Math.max(0,1-centre/7)*.56;
+      seeds.push({rank,noise:v,x,y});
+    }
+    if (flat.length) for (const p of seeds.sort((a,b) => b.rank-a.rank).slice(0, Math.ceil(walkable/detail.flatStride))) {
+      groundProps.push({key:flat[(p.noise >>> 5) % flat.length],x:p.x+.18+(p.noise % 64)/100,y:p.y+.18+((p.noise >>> 7) % 64)/100});
+    }
+  }
+  const layout = { props, groundProps, fires, obstacles };
   arenaCache.set(map,layout);
   return layout;
+}
+
+export function arenaArtCounts(map: GameMap, floor: number) {
+  const arena=arenaArt(map,floor);
+  if (!arena) return;
+  const {props,groundProps}=arenaLayout(map,arena);
+  const floorProps=props.filter(p => arena.atlas.ARENA_SPRITES[p.key]?.[4] === 0);
+  return {scatter:groundProps.length,flat:floorProps.length+groundProps.length,
+    flatKinds:new Set([...floorProps,...groundProps].map(p => p.key)).size,placed:props.length+groundProps.length};
 }
 
 const contacts = new Map<string, HTMLImageElement>();
@@ -135,8 +165,18 @@ function outdoorShadows(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w
     const meta = arena.atlas.ARENA_SPRITES[p.key];
     if (!meta?.[4] || p.key.startsWith('wall_')) continue;
     const x = sx(p.x,p.y), y = sy(p.x,p.y);
-    const span = Math.min(156,Math.max(42,meta[3]*1.38));
-    if (x > -span && x < w+span && y > -30 && y < h+30) ctx.drawImage(castShadow,x-span*.22,y-12,span,30);
+    const cast = arena.atlas.ARENA_ROUND2?.shadow;
+    const span = Math.min(cast ? 360 : 156,Math.max(42,meta[3]*(cast?.[2] ?? 1.38)));
+    if (x > -span && x < w+span && y > -span && y < h+span) {
+      if (!cast) ctx.drawImage(castShadow,x-span*.22,y-12,span,30);
+      else {
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.atan2(cast[1],cast[0]));
+        ctx.drawImage(castShadow,-span*.22,-15,span,30);
+        ctx.restore();
+      }
+    }
   }
 }
 export function drawArenaGround(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w: number, h: number, map: GameMap, arena: Arena): void {
@@ -150,20 +190,22 @@ export function drawArenaGround(ctx: CanvasRenderingContext2D, sx: Screen, sy: S
   if (!contact.naturalWidth) return;
   const layout = arenaLayout(map,arena);
   if (arena.settings.environment === 'outdoor') outdoorShadows(ctx,sx,sy,w,h,layout,arena);
+  if (layout.groundProps.length) for (const detail of envSprites(ctx,{ props:layout.groundProps },sx,sy,w,h,undefined,arena.atlas.ARENA_SPRITES,arena.root).under) detail.draw();
   for (const p of layout.obstacles) {
     const x = sx(p.x,p.y), y = sy(p.x,p.y);
     if (x > -ISO_W && x < w+ISO_W && y > -ISO_H && y < h+ISO_H) ctx.drawImage(contact,x-ISO_W,y-ISO_H);
   }
 }
 
-export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, me: { x: number; y: number; depth: number } | undefined, now: number) {
+export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, me: EnvEye | undefined, now: number, occupants?: EnvEye[]) {
   const layout = arenaLayout(map,arena);
   for (const fire of layout.fires) {
+    if (!fire.key.startsWith('brazier')) continue;
     const frame = (Math.floor(now / 100) + variation(fire.x * 2,fire.y * 2)) % 8;
     const animated = 'brazier' + (frame || '');
     fire.key = arena.atlas.ARENA_SPRITES[animated] ? animated : 'brazier';
   }
-  return envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting);
+  return envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting, arena.atlas.ARENA_ROUND2?.overhang && occupants ? {keys:arena.atlas.ARENA_ROUND2.overhang,occupants} : undefined);
 }
 
 let lighting: EnvLighting | undefined;
@@ -205,7 +247,7 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
   }
   mask.setTransform(shade.width/w,0,0,shade.height/h,0,0);
   mask.clearRect(0,0,w,h);
-  mask.fillStyle = 'rgba(' + arena.settings.ambient + ',' + arena.settings.darkness + ')';
+  mask.fillStyle = 'rgba(' + (arena.atlas.ARENA_ROUND2?.ambient ?? arena.settings.ambient) + ',' + arena.settings.darkness + ')';
   mask.fillRect(0,0,w,h);
   const lightRadius = ISO_W * arena.settings.playerRadius;
   for (const p of lightRadius > 0 ? players : []) {
@@ -218,19 +260,21 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
   for (const f of arenaLayout(map,arena).fires) {
     const x = sx(f.x,f.y), y = sy(f.x,f.y)-TILE;
     const phase = variation(f.x*2,f.y*2) % 71;
-    const flicker = .94+.05*Math.sin(now/77+phase)+.035*Math.sin(now/41-phase);
+    const pulse = arena.atlas.ARENA_ROUND2?.pulse;
+    const flicker = pulse ? .82+.18*Math.sin(now/pulse[1]+phase*.085) : .94+.05*Math.sin(now/77+phase)+.035*Math.sin(now/41-phase);
     const r = ISO_W*arena.settings.fireRadius*flicker;
     if (r <= 0 || x < -r || x > w+r || y < -r || y > h+r) continue;
     mask.globalCompositeOperation = 'destination-out';
     shine(mask,x,y,r,'rgba(0,0,0,.99)','transparent',.12);
     mask.globalCompositeOperation = 'source-over';
-    shine(mask,x,y,r,'rgba(' + arena.settings.fireColor + ','+(.32*flicker)+')','transparent');
+    shine(mask,x,y,r,'rgba(' + (pulse?.[0] ?? arena.settings.fireColor) + ','+((pulse?.[2] ?? .32)*flicker)+')','transparent');
   }
   ctx.drawImage(shade,0,0,w,h);
 }
 
 export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number, h: number, now: number): void {
-  const air = arena.atlas.ARENA_AIR;
+  const air = arena.atlas.ARENA_ROUND2?.air ?? arena.atlas.ARENA_AIR;
+  const tint = arena.atlas.ARENA_ROUND2?.airTint;
   if (air === 'snow') {
     ctx.fillStyle = 'rgba(221,235,244,.45)';
     for (let i = 0; i < 45; i++) {
@@ -239,10 +283,18 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
       const y = (((v >>> 12) % h) + now*(.025+(v%5)*.007)) % h;
       ctx.fillRect(x,y,1+(v%5)*.37,1+(v%3)*.27);
     }
+  } else if (air === 'embers' || air === 'motes') {
+    ctx.fillStyle = 'rgba(' + (tint ?? '224,166,103') + ',.30)';
+    for (let i=0;i<26;i++) {
+      const v=variation(i,31);
+      const x=((v%w)+now*.014+Math.sin(now*.001+v)*17)%w;
+      const y=((v>>>12)%h+(h-(now*(.014+v%4*.004))%h))%h;
+      ctx.fillRect(x,y,1+(v%4)*.37,1+(v%3)*.31);
+    }
   } else if (air === 'mist') {
     const mist = ctx.createLinearGradient(0,0,0,h);
-    mist.addColorStop(0,'rgba(196,213,205,.105)');
-    mist.addColorStop(.36,'rgba(196,213,205,.034)');
+    mist.addColorStop(0,'rgba('+(tint??'196,213,205')+',.105)');
+    mist.addColorStop(.36,'rgba('+(tint??'196,213,205')+',.034)');
     mist.addColorStop(1,'rgba(196,213,205,0)');
     ctx.fillStyle=mist;
     ctx.fillRect(0,0,w,h);

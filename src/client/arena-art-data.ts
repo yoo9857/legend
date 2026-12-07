@@ -484,13 +484,13 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "5": {
     "kit": "stone5",
     "environment": "outdoor",
-    "darkness": 0.41,
-    "playerRadius": 4.15,
-    "ambient": "53,43,71",
-    "playerColor": "233,211,176",
-    "fireColor": "255,168,85",
-    "fireRadius": 2.65,
-    "density": 0.75,
+    "darkness": 0.28,
+    "playerRadius": 3.7,
+    "ambient": "46,37,62",
+    "playerColor": "241,226,194",
+    "fireColor": "255,173,91",
+    "fireRadius": 1.4,
+    "density": 0.68,
     "obstacles": [
       "standing_stones_a",
       "standing_stones_b",
@@ -498,9 +498,9 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "reserve",
-        35,
-        24,
+        "fixed",
+        36,
+        0.5,
         [
           [
             "split_stone",
@@ -508,34 +508,50 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        0,
+        []
+      ],
+      [
+        "fixed",
+        36,
+        0.5,
         [
-          "ritual_vessels",
-          "offering_step",
-          "tallow_group"
-        ]
+          [
+            "votive_rope",
+            -4.5,
+            0
+          ],
+          [
+            "votive_rope",
+            4.5,
+            0
+          ]
+        ],
+        0,
+        []
       ],
       [
         "reserve",
-        20,
-        20,
+        32,
+        10,
         [
           [
-            "standing_stones_a",
+            "offering_altar",
             0,
             0
           ]
         ],
-        1.42,
+        1.35,
         [
-          "stone_shards",
-          "tallow_group"
+          "ritual_vessels",
+          "tallow_group",
+          "offering_step"
         ]
       ],
       [
         "reserve",
-        46,
-        38,
+        25,
+        5,
         [
           [
             "standing_stones_b",
@@ -543,58 +559,309 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.25,
         [
-          "plateau_scrub",
-          "stone_shards"
+          "tallow_group",
+          "plateau_scrub"
         ]
       ],
       [
         "reserve",
-        18,
-        44,
+        32,
+        4,
         [
           [
-            "broken_stele",
+            "standing_stones_a",
             0,
             0
           ]
         ],
-        1.42,
+        1.25,
         [
-          "plateau_scrub",
-          "offering_step"
+          "stone_shards",
+          "plateau_scrub"
         ]
       ],
       [
         "reserve",
-        43,
-        12,
+        39,
+        4,
         [
           [
-            "votive_rope",
+            "standing_stones_a",
             0,
             0
           ]
         ],
-        1.42,
+        1.25,
         [
-          "ritual_vessels",
-          "tallow_group"
+          "stone_shards",
+          "plateau_scrub"
+        ]
+      ],
+      [
+        "reserve",
+        46,
+        8,
+        [
+          [
+            "standing_stones_b",
+            0,
+            0
+          ]
+        ],
+        1.25,
+        [
+          "tallow_group",
+          "plateau_scrub"
+        ]
+      ],
+      [
+        "reserve",
+        45,
+        17,
+        [
+          [
+            "standing_stones_a",
+            0,
+            0
+          ]
+        ],
+        1.25,
+        [
+          "stone_shards",
+          "plateau_scrub"
+        ]
+      ],
+      [
+        "reserve",
+        38,
+        21,
+        [
+          [
+            "standing_stones_a",
+            0,
+            0
+          ]
+        ],
+        1.25,
+        [
+          "stone_shards",
+          "plateau_scrub"
+        ]
+      ],
+      [
+        "reserve",
+        30,
+        20,
+        [
+          [
+            "standing_stones_b",
+            0,
+            0
+          ]
+        ],
+        1.25,
+        [
+          "tallow_group",
+          "plateau_scrub"
+        ]
+      ],
+      [
+        "reserve",
+        24,
+        14,
+        [
+          [
+            "standing_stones_a",
+            0,
+            0
+          ]
+        ],
+        1.25,
+        [
+          "stone_shards",
+          "plateau_scrub"
         ]
       ],
       [
         "fixed",
-        35.5,
-        0.5,
+        34.5,
+        3.5,
         [
           [
-            "brazier",
+            "tallow_group",
             0,
             0
           ]
         ],
-        1.45,
+        1.3,
+        [
+          "offering_step",
+          "ritual_vessels"
+        ]
+      ],
+      [
+        "fixed",
+        30,
+        7,
+        [
+          [
+            "tallow_group",
+            0,
+            0
+          ]
+        ],
+        1.3,
+        [
+          "offering_step",
+          "ritual_vessels"
+        ]
+      ],
+      [
+        "fixed",
+        39,
+        8,
+        [
+          [
+            "tallow_group",
+            0,
+            0
+          ]
+        ],
+        1.3,
+        [
+          "offering_step",
+          "ritual_vessels"
+        ]
+      ],
+      [
+        "fixed",
+        34.5,
+        13,
+        [
+          [
+            "tallow_group",
+            0,
+            0
+          ]
+        ],
+        1.3,
+        [
+          "offering_step",
+          "ritual_vessels"
+        ]
+      ],
+      [
+        "fixed",
+        39.8,
+        12,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        38.248,
+        15.748,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        34.5,
+        17.3,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        30.752,
+        15.748,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        29.2,
+        12,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        30.752,
+        8.252,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        34.5,
+        6.7,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        38.248,
+        8.252,
+        [
+          [
+            "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
         []
       ]
     ]
