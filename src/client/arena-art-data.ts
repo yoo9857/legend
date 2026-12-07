@@ -392,9 +392,9 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "reserve",
-        25,
-        24,
+        "fixed",
+        36,
+        0.5,
         [
           [
             "katsura",
@@ -403,11 +403,7 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
           ]
         ],
         1.42,
-        [
-          "fern_rosette",
-          "root_steps",
-          "brook_pebbles"
-        ]
+        []
       ],
       [
         "reserve",
@@ -478,6 +474,76 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
           "sedge",
           "brook_pebbles"
         ]
+      ],
+      [
+        "fixed",
+        35.4,
+        9.2,
+        [
+          [
+            "frayed_rushes",
+            0,
+            0
+          ]
+        ],
+        0.7,
+        []
+      ],
+      [
+        "fixed",
+        40,
+        7.5,
+        [
+          [
+            "spring_rim",
+            0,
+            0
+          ]
+        ],
+        0.7,
+        []
+      ],
+      [
+        "fixed",
+        42.5,
+        10,
+        [
+          [
+            "bank_shingle",
+            0,
+            0
+          ]
+        ],
+        0.7,
+        []
+      ],
+      [
+        "fixed",
+        39.5,
+        12.5,
+        [
+          [
+            "spring_glint",
+            0,
+            0
+          ]
+        ],
+        0.7,
+        []
+      ],
+      [
+        "fixed",
+        17,
+        52,
+        [
+          [
+            "brook_pebbles",
+            0,
+            0
+          ]
+        ],
+        0.7,
+        []
       ]
     ]
   },

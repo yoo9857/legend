@@ -616,6 +616,44 @@ def kit_shape(record,materials,seed):
         shale('Fractured standing slab',pt(0,0,h*.43),(w*.47,d*.52,h*.69),seed,3,mat)
         for j in range(3):
             angular_wood('Mineral seam',pt(-w*.43,-d*.21,h*(.25+j*.18)),pt(w*.43,-d*.19,h*(.27+j*.18)),.013,highlight,5)
+    elif shape=='katsura':
+        trunk=materials.get('bark_wet',wood)
+        colors=[materials.get(key,mat) for key in ('canopy_dark','heart_leaf','canopy_gold','heart_amber')]
+        rand=random.Random(seed+5513)
+        clouds=[]
+        for i in range(5):
+            ang=i*2.399+seed*.15
+            u,v=math.cos(ang),math.sin(ang)
+            root=[pt(u*w*.36,-abs(v)*d*.32,h*.023),pt(u*w*.21,-abs(v)*d*.17,h*.046),pt(u*w*.06,-.1,h*.12)]
+            strand('Katsura exposed root',root,.024*h,trunk)
+            ht=h*(.60+.17*rand.random())
+            raw=[(u*w*.065,v*d*.08,0),(u*w*.09,v*d*.13,h*.27),(u*w*.22,v*d*.22,h*.55),(u*w*.34,v*d*.38,ht)]
+            for j in range(3):
+                angular_wood('Forked katsura trunk',pt(*raw[j]),pt(*raw[j+1]),h*(.046-j*.011),trunk,10)
+            for j in range(3):
+                ax,ay,az=raw[2+(j==0)]
+                phi=ang+(j-1)*.84
+                ex,ey,ez=ax+math.cos(phi)*w*.115,ay+math.sin(phi)*d*.11,az+h*(.12+rand.random()*.07)
+                angular_wood('Katsura high fork',pt(ax,ay,az),pt(ex,ey,ez),h*.013,trunk,7)
+                clouds.append((ex,ey,ez))
+        for i,(u,v,zz) in enumerate(clouds):
+            groups=[([],[]) for j in range(4)]
+            for j in range(46):
+                phi=j*2.399
+                rr=(j/45)**.58
+                height=zz+h*.075*math.sin(phi*1.35)-rr*h*.031
+                cx,cy=u+math.cos(phi)*rr*w*.175,v+math.sin(phi)*rr*d*.21
+                born=.025*w*(.68+.73*rand.random())
+                spin=phi+ang
+                co,si=math.cos(spin),math.sin(spin)
+                vs,fs=groups[(i+j)%4]
+                k=len(vs)
+                for lx,ly,lz in ((0,0,.12),(-.57,-.35,.26),(-1,.14,-.08),(-.66,.62,-.13),(0,1,-.54),(.66,.62,-.13),(1,.14,-.08),(.57,-.35,.26),(0,-.12,-.05)):
+                    vs.append(pt(cx+born*(lx*co-ly*si),cy+born*(lx*si+ly*co),height+lz*born))
+                for n in range(8):
+                    fs.append((k+8,k+n,k+(n+1)%8))
+            for idx,(vs,fs) in enumerate(groups):
+                mesh('Folded two-lobed katsura leaves',vs,fs,colors[idx])
     elif shape in ('pine','tree','deadwood'):
         old_tree((x,y,z),(w,d,h),shape=='pine',None if shape=='deadwood' else mat,wood,materials.get('snow') if shape=='pine' else None)
     elif shape=='grass':
@@ -723,6 +761,14 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='forest':
+            for j in range(5+k%2):
+                u=-3.6+j*1.45+.27*math.sin(k+j*4)
+                v=-.72+.22*math.cos(j+k*3)
+                form('grass',u,v,-.04,.69+j%2*.14,.60,.41+j%3*.17,'foliage',17*j,k*32+j)
+                if j%2==k%2:
+                    form('moss',u-.16,v+.12,-.11,.56,.49,.28,'rock',19*j,k+j)
+            return
         spread=profile.get('toe',[.42,.55,.36,.31])
         for j in range(len(spread)):
             u=-3.7+(j+.5)*7.4/len(spread)
@@ -757,10 +803,12 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u+.21,-.48,-.25,span*.76,1.64,hh*.29,'rock',22*math.cos(j-k),k*12+j+3)
             if j%2:form('crystal',u,.24,-.11,.56,.50,max(.35,hh*.28),'ore',25*j,k+j)
     elif style=='forest':
-        form('moss',0,-.46,-.12,8.15,2.30,.90,'rock',0,k)
+        form('moss',0,-.46,-.12,8.15,2.30,.79,'rock',0,k)
         for j in range(2+k%3):
-            u=-3.2+j*6.4/(1+k%3)
-            form('katsura',u,-.83,-.03,1.6+j*.1,1.6,h*(.75+.23*math.sin(k+j)**2),'foliage',0,k*5+j)
+            u=[-3.4,-2.18,2.55][j] if k==1 else -3.2+j*6.4/(1+k%3)
+            height=h*([1.20,1.68,.67][j] if k==1 and along else [1.12,.58,1.35][j] if k==1 else .75+.23*math.sin(k+j)**2)
+            form('katsura',u,-.83,-.03,1.6+j*.1,1.6,height,'foliage',0,k*5+j)
+            form('fern',u+.28,.22,.04,.65,.55,.36,'heart_leaf',21*j,j+k)
         for j in range(6):
             form('fern',-3.6+j*1.48,.26,.06,.71,.59,.37,'foliage',j*23,k+j)
     else:

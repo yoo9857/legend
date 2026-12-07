@@ -179,6 +179,12 @@ def theme_ground(x,y):
         color+=footprint[...,None]*(ledge[...,None]*np.array((23,16,9))-shade_course[...,None]*np.array((34,30,23))+beds[...,None])
         sprouts=clip(.58+.43*mid+.22*grit)*footprint*np.exp(-((step-.59)/.22)**2)
         color=color*(1-sprouts[...,None]*.18)+np.array((89,106,66))*sprouts[...,None]*.18
+    sun=theme.get('dapple')
+    if sun:
+        canopy=noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)
+        rays=clip((canopy-.13)*3.4)
+        gleam=rays*sun['strength']*(.80+.20*clip(path))
+        color=color*(1-gleam[...,None])+gleam[...,None]*np.array(sun['color'])
     split=theme.get('split')
     if split:
         t=clip((x-size/2+broad*.9)/8+.5)
