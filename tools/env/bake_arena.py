@@ -402,16 +402,44 @@ def theme_ground(x,y):
         if theme.get('mineral'):
             molten=theme['mineral']
             glow_alpha=np.zeros(x.shape)
-            for px,py,qx,qy,w in molten['lines']:
-                if np.min(x)>max(px,qx)+2 or np.max(x)<min(px,qx)-2 or np.min(y)>max(py,qy)+2 or np.max(y)<min(py,qy)-2: continue
-                a,b=qx-px,qy-py
-                t=clip(((x-px)*a+(y-py)*b)/(a*a+b*b))
-                d=np.hypot(x-px-a*t+.095*np.sin(t*70)+.08*mid,y-py-b*t+.115*np.sin(t*86)+.09*chips)
-                halo=np.exp(-(d/(w*4.8))**2)*.45
-                core=np.exp(-(d/w)**2)*clip(.76+.36*chips)
-                color=color*(1-halo[...,None])+np.array(molten['halo'])*halo[...,None]
-                color=color*(1-core[...,None])+np.array(molten['core'])*core[...,None]
-                np.maximum(glow_alpha,halo*.48+core*.63,out=glow_alpha)
+            if molten.get('veins'):
+                halo_all=np.zeros(x.shape)
+                core_all=np.zeros(x.shape)
+                border_dist=np.minimum.reduce([x,y,size-x,size-y])
+                edge_fade=clip(1+border_dist/molten['edgeFade'])
+                minx0,maxx0,miny0,maxy0=np.min(x),np.max(x),np.min(y),np.max(y)
+                u,v=(x-y)*width*.5,(x+y)*height*.5
+                jitter=molten['irregularity']*(.7*chips+.3*mid)
+                for level,points in molten['veins']:
+                    power=molten['levels'][level]
+                    last=len(points)-2
+                    for i,((px,py,w),(qx,qy,w1)) in enumerate(zip(points,points[1:])):
+                        if minx0>max(px,qx)+1.6 or maxx0<min(px,qx)-1.6 or miny0>max(py,qy)+1.6 or maxy0<min(py,qy)-1.6: continue
+                        us,vs=(px-py)*width*.5,(px+py)*height*.5
+                        du,dv=(qx-qy)*width*.5-us,(qx+qy)*height*.5-vs
+                        dx,dy=u-us,v-vs
+                        t=clip((dx*du+dy*dv)/(du*du+dv*dv))
+                        dist=np.hypot(dx-t*du+jitter*width*.42,dy-t*dv+jitter*height*.41)
+                        radius=(w+(w1-w)*t)*.60
+                        end=(1-.85*t**3) if i==last else 1
+                        body=np.exp(-(dist/radius)**2)*power*end*edge_fade*clip(.75+.49*mid)
+                        halo=np.exp(-(dist/(radius*3.55+2.5))**2)*power*end*edge_fade
+                        np.maximum(core_all,body,out=core_all)
+                        np.maximum(halo_all,halo,out=halo_all)
+                color=color*(1-halo_all[...,None]*.30)+np.array(molten['halo'])*halo_all[...,None]*.30
+                color=color*(1-core_all[...,None])+np.array(molten['core'])*core_all[...,None]
+                glow_alpha[:]=halo_all*.28+core_all*.53
+            else:
+                for px,py,qx,qy,w in molten['lines']:
+                    if np.min(x)>max(px,qx)+2 or np.max(x)<min(px,qx)-2 or np.min(y)>max(py,qy)+2 or np.max(y)<min(py,qy)-2: continue
+                    a,b=qx-px,qy-py
+                    t=clip(((x-px)*a+(y-py)*b)/(a*a+b*b))
+                    d=np.hypot(x-px-a*t+.095*np.sin(t*70)+.08*mid,y-py-b*t+.115*np.sin(t*86)+.09*chips)
+                    halo=np.exp(-(d/(w*4.8))**2)*.45
+                    core=np.exp(-(d/w)**2)*clip(.76+.36*chips)
+                    color=color*(1-halo[...,None])+np.array(molten['halo'])*halo[...,None]
+                    color=color*(1-core[...,None])+np.array(molten['core'])*core[...,None]
+                    np.maximum(glow_alpha,halo*.48+core*.63,out=glow_alpha)
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
     color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
@@ -475,22 +503,31 @@ def landscape():
                 across=lane+choices.uniform(-.23,.23)*separation
                 pad=away+choices.uniform(-.8,.8)
                 x,y=[(across,-pad),(-pad,across),(across,size+pad),(size+pad,across)][side]
-                key=names[(row+side+int(lane/separation))%len(names)] if side<2 else names[0]
-                draws.append((x+y,key,x,y,pad,scale*choices.uniform(.89,1.15)))
-    for _,key,x,y,pad,scale in sorted(draws):
+                key=names[(row+side+int(lane/separation))%len(names)] if side<2 or refined.get('nearBackdropFade') else names[0]
+                draws.append((x+y,key,x,y,pad,scale*choices.uniform(.89,1.15),side>=2))
+    for _,key,x,y,pad,scale,near in sorted(draws):
         stamp=art[key]
         iw,ih,px,py,_=meta[key]
         stamp=stamp.resize((round(iw*scale),round(ih*scale)),Image.Resampling.LANCZOS)
         alpha=stamp.getchannel('A')
         fog=max(0,min(.83,pad/depth*.64))
-        rgb=Image.blend(stamp.convert('RGB'),Image.new('RGB',stamp.size,tuple(refined['haze'])),fog)
+        if not near:
+            fog*=refined.get('farFogMix',1)
+        base=stamp.convert('RGB')
+        if not near and refined.get('farRockLift'):
+            k=refined['farRockLift']
+            base=Image.fromarray(np.uint8(np.clip(np.asarray(base,dtype=np.float32)+(0.78*k,.93*k,k),0,255)))
+        rgb=Image.blend(base,Image.new('RGB',stamp.size,tuple(refined['haze'])),fog)
         alpha=alpha.point(lambda a:round(a*(1-fog*.66)))
         u,v=project(x,y)
         ox1,oy1=round(u-px*scale),round(v-py*scale)
         ax,ay=np.meshgrid(np.arange(stamp.width)+ox1-ox+minx+.5,np.arange(stamp.height)+oy1-oy+miny+.5)
         wx,wy=ax/width+ay/height,ay/height-ax/width
         minimum=np.minimum.reduce([wx,wy,size-wx,size-wy])
-        alpha=Image.fromarray(np.uint8(np.asarray(alpha)*clip(-minimum*2)))
+        border=clip(-minimum*2)
+        if near and refined.get('nearBackdropFade'):
+            border*=clip(1+minimum/refined['nearBackdropFade'])**.72
+        alpha=Image.fromarray(np.uint8(np.asarray(alpha)*border))
         canvas.paste(rgb,(ox1,oy1),alpha)
 
 def shadow_stamps():
