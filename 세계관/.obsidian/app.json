@@ -1,0 +1,10 @@
+{
+  "attachmentFolderPath": "그림",
+  "alwaysUpdateLinks": true,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "받은 것",
+  "showUnsupportedFiles": false,
+  "readableLineLength": true,
+  "useMarkdownLinks": false,
+  "strictLineBreaks": false
+}

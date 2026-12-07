@@ -1,0 +1,72 @@
+{
+  "collapse-filter": true,
+  "search": "",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": false,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    {
+      "query": "path:사람",
+      "color": {
+        "a": 1,
+        "rgb": 15786692
+      }
+    },
+    {
+      "query": "path:문파",
+      "color": {
+        "a": 1,
+        "rgb": 10401518
+      }
+    },
+    {
+      "query": "path:땅",
+      "color": {
+        "a": 1,
+        "rgb": 9423272
+      }
+    },
+    {
+      "query": "path:맞서는",
+      "color": {
+        "a": 1,
+        "rgb": 13807850
+      }
+    },
+    {
+      "query": "path:무기",
+      "color": {
+        "a": 1,
+        "rgb": 14275788
+      }
+    },
+    {
+      "query": "path:체계",
+      "color": {
+        "a": 1,
+        "rgb": 14856538
+      }
+    },
+    {
+      "query": "file:색인 OR file:시놉시스",
+      "color": {
+        "a": 1,
+        "rgb": 15783050
+      }
+    }
+  ],
+  "collapse-display": true,
+  "showArrow": false,
+  "textFadeMultiplier": 0,
+  "nodeSizeMultiplier": 1,
+  "lineSizeMultiplier": 1,
+  "collapse-forces": true,
+  "centerStrength": 0.5,
+  "repelStrength": 10,
+  "linkStrength": 1,
+  "linkDistance": 220,
+  "scale": 0.8,
+  "close": true
+}

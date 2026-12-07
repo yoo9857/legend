@@ -1,0 +1,32 @@
+{
+  "name": "legend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "퇴마 소재 온라인 협동 액션 RPG - 서버 권위형 시뮬레이션 뼈대",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "play": "node src/play-main.ts --open",
+    "server": "node src/server-main.ts",
+    "bots": "node tools/bots.ts",
+    "sim": "node tools/sim.ts",
+    "saga-sim": "node tools/saga-sim.ts",
+    "rules": "node tools/check.ts",
+    "check": "tsc --noEmit && node tools/check.ts && node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",
+    "verify": "node tools/saga-sim.ts 1 1 60 blade --strict",
+    "verify:screens": "node tools/verify-screens.mjs",
+    "test": "node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "ws": "^8.23.1"
+  }
+}

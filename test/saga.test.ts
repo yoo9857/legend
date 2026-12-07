@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { botThink } from '../src/bot/brain.ts';
+import { MONSTERS } from '../src/data/content.ts';
+import { STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runNeed, weaponStat } from '../src/data/saga.ts';
+import { GameClient } from '../src/net/client.ts';
+import { DT, parseClientMsg } from '../src/net/protocol.ts';
+import { GameServer } from '../src/net/server.ts';
+import { memoryStore } from '../src/net/store.ts';
+import { loopbackPair } from '../src/net/transport.ts';
+import { buildFloorMap, findPath, isWall } from '../src/sim/map.ts';
+import { pickUpgrade, startStage, unlockedStage } from '../src/sim/run.ts';
+import type { GameEvent } from '../src/sim/types.ts';
+import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, sellItem, snapshot, step } from '../src/sim/world.ts';
+
+const results = (events: GameEvent[]) => events.filter((e) => e.e === 'result') as Extract<GameEvent, { e: 'result' }>[];
+
+test('사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 무공이 실제로 있다', () => {
+  for (let n = 1; n <= STAGE_COUNT; n++) {
+    const st = STAGES[n];
+    assert.ok(st, `${n}편이 없음`);
+    assert.ok(st.intro.length > 0 && st.outro.length > 0);
+    for (const wv of st.waves) for (const t of wv.types) assert.ok(MONSTERS[t], `${n}편: 모르는 요괴 ${t}`);
+    for (const e of st.elites) assert.ok(MONSTERS[e.type] && e.t < st.duration, `${n}편: 정예 ${e.type}`);
+    for (const b of st.bosses) assert.ok(MONSTERS[b]?.patterns, `${n}편: 우두머리 ${b}`);
+    if (n > 1) assert.ok(st.hp > STAGES[n - 1].hp && st.exp > STAGES[n - 1].exp, `${n}편이 앞 편보다 쉽다`);
+  }
+  for (const id of Object.values(STARTER)) assert.ok(WEAPONS[id]);
+  for (const id of Object.keys(WEAPONS)) {
+    assert.equal(WEAPONS[id].up.length, WEAPON_MAX - 1, `${id}: 단계 수`);
+    const top = weaponStat(id, WEAPON_MAX);
+    assert.ok(top.mult > weaponStat(id, 1).mult && (WEAPONS[id].kind === 'orbit' || top.cd > 0.2), `${id}: 끝 단계 수치`);
+  }
+});
+
+test('싸움터: 시작 자리가 열려 있고 네 귀퉁이까지 걸어갈 수 있다', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const map = buildFloorMap(seed, STAGE_FLOOR + 1 + (seed % STAGE_COUNT));
+    assert.ok(map.arena);
+    assert.ok(!isWall(map, Math.floor(map.spawn.x), Math.floor(map.spawn.y)));
+    for (const [x, y] of [[2.5, 2.5], [map.w - 2.5, 2.5], [2.5, map.h - 2.5], [map.w - 2.5, map.h - 2.5]]) {
+      assert.ok(findPath(map, map.spawn, { x, y }, 1e6).length > 0, `시드 ${seed}: 귀퉁이가 막힘`);
+    }
+  }
+});
+
+test('거점: 사가 모드의 마을에는 요괴가 없고, 닫힌 편은 열 수 없다', () => {
+  const w = createWorld(1, 1, true);
+  const p = addPlayer(w, 'hero', 'blade');
+  assert.equal(w.floor, 0);
+  assert.equal(w.monsters.size, 0);
+  for (let t = 0; t < 40; t++) step(w, DT);
+  assert.equal(w.floor, 0, '마을에서 다른 곳으로 넘어감');
+  assert.equal(unlockedStage(w), 1);
+  assert.equal(startStage(w, 2), false);
+  assert.equal(startStage(w, 1), true);
+  assert.equal(startStage(w, 1), false, '판 중에 또 열림');
+  assert.equal(w.floor, STAGE_FLOOR + 1);
+  assert.deepEqual(p.run?.weapons.map((ws) => ws.id), ['dan']);
+});
+
+test('판: 요괴가 몰려오고, 무공이 저절로 나가 처치하면 구슬이 떨어진다', () => {
+  const w = createWorld(5, 0, true);
+  const p = addPlayer(w, 'hero', 'archer');
+  startStage(w, 1);
+  let peak = 0;
+  for (let t = 0; t < 20 * 40 && w.run; t++) {
+    p.hp = p.maxHp; // 이 시험에서는 쓰러지지 않게 한다
+    if (p.run) while (p.run.choices.length) pickUpgrade(w, p.id, 0);
+    step(w, DT);
+    peak = Math.max(peak, w.monsters.size);
+  }
+  assert.ok(peak >= 10, `요괴가 모이지 않음 (${peak})`);
+  assert.ok(w.run && w.run.kills > 0, '아무것도 처치하지 못함');
+  assert.ok((p.run?.level ?? 0) > 1 || [...w.drops.values()].some((d) => d.kind === 'exp'), '경험 구슬이 없음');
+  for (const m of w.monsters.values()) assert.ok(!isWall(w.map, Math.floor(m.pos.x), Math.floor(m.pos.y)), '요괴가 막힌 칸에 있음');
+});
+
+test('레벨업: 선택지가 뜨면 세계가 멈추고, 고르면 적용되고 다시 흐른다', () => {
+  const w = createWorld(9, 0, true);
+  const p = addPlayer(w, 'hero', 'mystic');
+  startStage(w, 1);
+  step(w, DT);
+  const id = w.nextId++;
+  w.drops.set(id, { id, pos: { ...p.pos }, kind: 'exp', amount: runNeed(1) + 1 });
+  step(w, DT);
+  const r = p.run;
+  assert.ok(r && r.level === 2 && r.choices.length === 3, '선택지가 뜨지 않음');
+  assert.equal(new Set(r.choices).size, 3, '같은 선택지가 겹침');
+  const frozen = w.run?.time;
+  for (let t = 0; t < 20; t++) step(w, DT);
+  assert.equal(w.run?.time, frozen, '고르는 동안 시간이 흐름');
+  assert.ok(snapshot(w).run?.wait, '기다리는 중이라는 표시가 없음');
+  assert.equal(pickUpgrade(w, p.id, 7), false);
+  const first = r.choices[0];
+  assert.equal(pickUpgrade(w, p.id, 0), true);
+  assert.equal(r.choices.length, 0);
+  const [kind, key] = first.split(':');
+  if (kind === 'w') assert.ok(r.weapons.some((ws) => ws.id === key));
+  else assert.equal(r.passives[key], 1);
+  step(w, DT);
+  assert.ok((w.run?.time ?? 0) > (frozen ?? 0), '고른 뒤에도 멈춰 있음');
+  // 기다려 주는 시간이 지나면 저절로 고른다
+  const id2 = w.nextId++;
+  w.drops.set(id2, { id: id2, pos: { ...p.pos }, kind: 'exp', amount: runNeed(2) + 1 });
+  p.hp = p.maxHp;
+  step(w, DT);
+  assert.equal(r.choices.length, 3);
+  for (let t = 0; t < 20 * 21; t++) step(w, DT);
+  assert.equal(r.choices.length, 0, '시간이 지나도 저절로 고르지 않음');
+});
+
+test('결정성: 같은 시드 + 같은 조작이면 판의 결과가 완전히 같다', () => {
+  const play = () => {
+    const w = createWorld(7, 0, true);
+    const a = addPlayer(w, 'a', 'blade');
+    const b = addPlayer(w, 'b', 'mystic');
+    startStage(w, 1);
+    for (let t = 0; t < 900 && w.run; t++) {
+      const ang = t / 40;
+      a.input = { mx: Math.cos(ang), my: Math.sin(ang), ax: 0, ay: 0, attack: false, skill: t % 90 === 0 ? 2 : 0 };
+      b.input = { mx: -Math.sin(ang), my: Math.cos(ang), ax: 0, ay: 0, attack: false, skill: 0 };
+      for (const p of [a, b]) if (p.run?.choices.length) pickUpgrade(w, p.id, t % 3);
+      step(w, DT);
+    }
+    return JSON.stringify(snapshot(w));
+  };
+  assert.equal(play(), play());
+});
+
+test('승리: 시간이 차면 우두머리가 나오고, 쓰러뜨리면 다음 편이 열리고 성장이 남는다', () => {
+  const w = createWorld(3, 0, true);
+  const p = addPlayer(w, 'hero', 'blade');
+  startStage(w, 1);
+  const run = w.run;
+  assert.ok(run);
+  run.time = STAGES[1].duration - 0.01;
+  p.hp = p.maxHp;
+  step(w, DT);
+  step(w, DT);
+  assert.ok(run.bossOut && run.bosses.length === 1, '우두머리가 나오지 않음');
+  assert.ok(w.events.some((e) => e.e === 'boss'));
+  const boss = w.monsters.get(run.bosses[0]);
+  assert.ok(boss && boss.guardian && MONSTERS[boss.type].patterns);
+  w.monsters.delete(boss.id);
+  p.hp = p.maxHp;
+  step(w, DT);
+  const [res] = results(w.events);
+  assert.ok(res && res.win && res.stage === 1 && res.exp === STAGES[1].exp && res.item !== '');
+  assert.equal(w.run, undefined);
+  assert.equal(w.floor, 0, '마을로 돌아오지 않음');
+  assert.equal(p.run, undefined);
+  assert.equal(p.cleared, 1);
+  assert.ok(p.level > 1 && p.gold >= STAGES[1].gold && p.bag.length === 1);
+  assert.equal(unlockedStage(w), 2);
+  assert.equal(startStage(w, 2), true);
+});
+
+test('패배: 모두 쓰러지면 판이 끝나고, 버틴 만큼만 받으며 다음 편은 열리지 않는다', () => {
+  const w = createWorld(4, 0, true);
+  const p = addPlayer(w, 'hero', 'archer');
+  startStage(w, 1);
+  for (let t = 0; t < 20 * 30; t++) {
+    p.hp = p.maxHp; // 정해 둔 때까지는 버틴다
+    step(w, DT);
+  }
+  assert.ok(w.run && p.run, '판이 먼저 끝남');
+  p.run.choices = [];
+  p.alive = false;
+  p.hp = 0;
+  step(w, DT);
+  const [res] = results(w.events);
+  assert.ok(res && !res.win && res.exp > 0 && res.exp < STAGES[1].exp * 0.4);
+  assert.equal(p.cleared, 0);
+  assert.ok(p.alive && p.hp === p.maxHp, '마을에서 일어나지 않음');
+  assert.equal(w.floor, 0);
+});
+
+test('포가 화로: 금화로 장비를 벼리고, 판 물건은 금화가 된다(마을에서만)', () => {
+  const w = createWorld(6, 0, true);
+  const p = addPlayer(w, 'hero', 'blade');
+  assert.equal(forgeItem(w, p.id), false, '금화 없이 벼려짐');
+  p.gold = forgeCost(0) + 3;
+  assert.equal(forgeItem(w, p.id), true);
+  assert.equal(p.gold, 3);
+  assert.equal(p.bag.length, 1);
+  assert.equal(sellItem(w, p.id, p.bag[0].id), true);
+  assert.ok(p.gold > 3);
+  assert.deepEqual(p.bag, []);
+  p.gold = 9999;
+  startStage(w, 1);
+  assert.equal(forgeItem(w, p.id), false, '판 안에서 벼려짐');
+});
+
+test('규격: 사가 모드의 조작 메시지를 걸러 받는다', () => {
+  assert.deepEqual(parseClientMsg({ t: 'start', stage: 3.7 }), { t: 'start', stage: 3 });
+  assert.equal(parseClientMsg({ t: 'start', stage: 'x' }), null);
+  assert.deepEqual(parseClientMsg({ t: 'pick', i: 1 }), { t: 'pick', i: 1 });
+  assert.equal(parseClientMsg({ t: 'pick' }), null);
+  assert.deepEqual(parseClientMsg({ t: 'forge', junk: 1 }), { t: 'forge' });
+  assert.equal(parseClientMsg({ t: 'sell', item: NaN }), null);
+});
+
+test('온라인 흐름: 봇이 1편을 넘기고, 다시 접속하면 키운 인물이 이어진다', () => {
+  const store = memoryStore();
+  const server = new GameServer(1, 0, { saga: true, store });
+  const [a, b] = loopbackPair();
+  server.accept(a);
+  const c = new GameClient(b);
+  let won = false;
+  c.onSnapshot = (_s, events) => {
+    for (const e of results(events)) if (e.id === c.id && e.win) won = true;
+  };
+  c.join('봇', 'blade');
+  server.tick();
+  for (let attempt = 0; attempt < 6 && !won; attempt++) {
+    c.start(1);
+    for (let t = 0; t < 20 * 600 && (t < 5 || server.world.run); t++) {
+      c.sendInput(botThink(c));
+      server.tick();
+    }
+    for (let t = 0; t < 20; t++) {
+      c.sendInput(botThink(c));
+      server.tick();
+    }
+  }
+  assert.ok(won, '봇이 여섯 판 안에 1편을 넘지 못함');
+  assert.ok(c.map && c.snap && c.snap.floor === 0 && !c.snap.run, '클라이언트가 마을로 돌아오지 않음');
+  const before = exportProfile([...server.world.players.values()][0]);
+  assert.equal(before.cleared, 1);
+  c.close();
+  assert.equal(server.playerCount, 0);
+
+  const again = new GameServer(2, 0, { saga: true, store });
+  const [a2, b2] = loopbackPair();
+  again.accept(a2);
+  const c2 = new GameClient(b2);
+  c2.join('봇', 'blade');
+  again.tick();
+  const p = [...again.world.players.values()][0];
+  assert.equal(p.cleared, 1);
+  assert.equal(p.level, before.level);
+  assert.equal(p.gold, before.gold);
+  assert.equal(p.bag.length + Object.keys(p.equip).length, before.bag.length + Object.keys(before.equip).length);
+  assert.equal(c2.you?.cleared, 1);
+  // 다른 역할은 다른 인물이다
+  const [a3, b3] = loopbackPair();
+  again.accept(a3);
+  new GameClient(b3).join('봇', 'archer');
+  assert.equal([...again.world.players.values()][1].cleared, 0);
+});
