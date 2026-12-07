@@ -275,7 +275,21 @@ def theme_ground(x,y):
         rip=.021*grain+clip(-.24+np.cos((x+y*.37)*11+7*d))*.18
         shallows=np.exp(-((d-.84)/.25)**2)
         river=np.array(theme.get('water',[38,68,68]))+(26*rip+grain*.35)[...,None]+shallows[...,None]*np.array((13,22,14))
-        color=color*(1-rim[...,None])
+        banks=refined.get('waterBanks') if refined else None
+        if banks:
+            channel=clip((1.31-d)*4.5)*clip((d-.78)*6.4)
+            shingle=np.exp(-((d-1.14)/.095)**2)
+            stone_gap,stone_tone=bed(rubble,x+.1*mid,y+.13*broad)
+            fringe=shingle*clip((stone_gap-.027)*17)*clip(.44+.64*mid)
+            banks_base=np.array(banks['damp'])+(chips*9)[...,None]
+            river=np.array(theme['water'])+(-banks['depth']*(1-clip(d))+.50*grain)[...,None]
+            river+=np.exp(-((d-.72)/.17)**2)[...,None]*np.array(banks['shallows'])
+            wave=clip((surface(x+51,y-11,9)+.30)*2.2)*np.exp(-((d-.48)/.055)**2)
+            river+=np.array(banks['glints'])*wave[...,None]
+            color=color*(1-channel[...,None])+banks_base*channel[...,None]
+            color+=np.array(banks['stone'])*fringe[...,None]
+        else:
+            color=color*(1-rim[...,None])
         color=color*(1-water[...,None])+river*water[...,None]
     ice_cracks=None
     for px,py,rx,ry in pools:
@@ -292,6 +306,12 @@ def theme_ground(x,y):
                 ice_cracks=clip(1-line/.027)
             shore=np.exp(-((d-.92)/.041)**2)
             glint+=13*shore+17*ice_cracks-8*d
+        if refined and refined.get('waterBanks') and (px,py,rx,ry)==tuple(theme['spring']):
+            spring=refined['waterBanks']
+            stone_gap,stone_tone=bed(rubble,x+.11*mid,y+.09*chips)
+            ridge=np.exp(-((d-1.035)/.100)**2)*clip((stone_gap+.018)*16)
+            color=color*(1-ridge[...,None])+ridge[...,None]*(np.array(spring['rim'])+(stone_tone*10)[...,None])
+            glint+=spring['springGlow']*np.exp(-(d/.59)**2)+8*surface(x+44,y+6,6)
         color=color*(1-water[...,None])+(tint+(glint+4*chips)[...,None])*water[...,None]
     if modern:
         contrast=modern.get('groundContrast',34)

@@ -307,6 +307,34 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
   mineralGlow(ctx,arena,sx,sy,w,h,now);
 }
 
+const mistTextures = new Map<string, HTMLCanvasElement>();
+function daleMist(ctx: CanvasRenderingContext2D, w: number, h: number, now: number, tint: string, [count, opacity, span, velocity]: [number,number,number,number]): void {
+  let texture=mistTextures.get(tint);
+  if (!texture) {
+    texture=document.createElement('canvas');
+    texture.width=64;
+    texture.height=32;
+    const paint=texture.getContext('2d');
+    if (!paint) return;
+    const g=paint.createRadialGradient(32,16,1,32,16,15);
+    g.addColorStop(0,'rgba('+tint+',.9)');
+    g.addColorStop(.55,'rgba('+tint+',.25)');
+    g.addColorStop(1,'rgba('+tint+',0)');
+    paint.fillStyle=g;
+    paint.fillRect(0,0,64,32);
+    mistTextures.set(tint,texture);
+  }
+  ctx.globalAlpha=opacity;
+  for(let i=0;i<count;i++){
+    const v=variation(i,59);
+    const reach=span*(.65+(v%11)*.12);
+    const x=((v%(w+reach)+now*velocity*(.78+(v%8)*.07))%(w+reach))-reach;
+    const y=h*(.39+(v%34)*.011)+Math.sin(now*.00051+i)*9;
+    ctx.drawImage(texture,x,y,reach,reach*.15);
+  }
+  ctx.globalAlpha=1;
+}
+
 export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number, h: number, now: number): void {
   const air = arena.atlas.ARENA_ROUND2?.air ?? arena.atlas.ARENA_AIR;
   const tint = arena.atlas.ARENA_ROUND2?.airTint;
@@ -360,5 +388,7 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
     mist.addColorStop(1,'rgba(196,213,205,0)');
     ctx.fillStyle=mist;
     ctx.fillRect(0,0,w,h);
+    const wisps=arena.atlas.ARENA_ROUND2?.wisps;
+    if(wisps)daleMist(ctx,w,h,now,tint??'196,213,205',wisps);
   }
 }

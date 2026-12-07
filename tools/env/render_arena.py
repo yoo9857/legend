@@ -725,7 +725,8 @@ def kit_shape(record,materials,seed):
                 for width in (-.023,.023):
                     vs.append(pt(w*.5*t+.015,width+i*.036+.022*math.sin(j+i),zz-h*(.62+i*.10)*t))
             mesh('Worn cairn cloth',vs,[(j,j+1,j+3,j+2) for j in range(0,12,2)],mat if i else highlight)
-    elif shape=='katsura':
+    elif shape in ('katsura','katsura_giant'):
+        giant=shape=='katsura_giant'
         trunk=materials.get('bark_wet',wood)
         colors=[materials.get(key,mat) for key in ('canopy_dark','heart_leaf','canopy_gold','heart_amber')]
         rand=random.Random(seed+5513)
@@ -736,7 +737,8 @@ def kit_shape(record,materials,seed):
             root=[pt(u*w*.36,-abs(v)*d*.32,h*.023),pt(u*w*.21,-abs(v)*d*.17,h*.046),pt(u*w*.06,-.1,h*.12)]
             strand('Katsura exposed root',root,.024*h,trunk)
             ht=h*(.60+.17*rand.random())
-            raw=[(u*w*.065,v*d*.08,0),(u*w*.09,v*d*.13,h*.27),(u*w*.22,v*d*.22,h*.55),(u*w*.34,v*d*.38,ht)]
+            foot=.15 if giant else .065
+            raw=[(u*w*foot,v*d*(.055 if giant else .08),0),(u*w*(foot+.025),v*d*.13,h*.27),(u*w*.22,v*d*.22,h*.55),(u*w*.34,v*d*.38,ht)]
             for j in range(3):
                 angular_wood('Forked katsura trunk',pt(*raw[j]),pt(*raw[j+1]),h*(.046-j*.011),trunk,10)
             for j in range(3):
@@ -1110,6 +1112,22 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.39,-.19,span,1.79,hh,'fault',37*math.sin(j-.7*k),k*12+j)
             form('ridge_rock',u+.21,-.48,-.25,span*.76,1.64,hh*.29,'rock',22*math.cos(j-k),k*12+j+3)
             if j%2:form('crystal',u,.24,-.11,.56,.50,max(.35,hh*.28),'ore',25*j,k+j)
+    elif style=='forest' and 'cliffCuts' in profile:
+        widths=profile['cliffCuts'][k%len(profile['cliffCuts'])]
+        shift=-4.17
+        for j,w in enumerate(widths):
+            u=shift+w*.5
+            shift+=w
+            v=-1.65+.35*math.sin(k*2.13+j*1.46)
+            z=h*(.77+.26*math.sin(k*.69+j*1.83)**2)
+            form('ridge_rock',u,v,-.37,w*1.14,1.94+.42*math.cos(j+k),z,'rock' if j%2 else 'slate_wet',22*math.sin(k+j),k*23+j)
+            form('moss',u+.15,v-.22,z*.84,w*.95,1.28,z*.19,'canopy_dark',-21*math.cos(k+j),k*73+j)
+        for j in range(6):
+            u=-3.44+j*1.37+.21*math.sin(k+j)
+            form('fern',u,-.64+.19*math.sin(j*1.91+k),.01,.60+.13*(j%3),.59,.34+.10*(j%2),'heart_leaf' if (j+k)%3==1 else 'foliage',j*21,k+j)
+            if (k+j)%3==0:form('moss',u,-.79,.03,.96,.83,.43,'rock',17*j,k*17+j)
+        for j,u in enumerate(profile['crownOffsets'][k%len(profile['crownOffsets'])]):
+            form('katsura',u,-2.24,.15,1.77+(j%2)*.38,1.78,h*.91,'foliage',14*j,k*19+j)
     elif style=='forest':
         form('moss',0,-.46,-.12,8.15,2.30,.79,'rock',0,k)
         for j in range(2+k%3):

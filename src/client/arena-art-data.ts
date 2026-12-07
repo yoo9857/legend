@@ -488,6 +488,20 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         ],
         0.7,
         []
+      ],
+      [
+        "fixed",
+        42.6,
+        8.3,
+        [
+          [
+            "spring_marker",
+            0,
+            0
+          ]
+        ],
+        0.8,
+        []
       ]
     ]
   },
