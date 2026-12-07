@@ -349,7 +349,33 @@ def theme_ground(x,y):
             joint=clip(1-bond/.071)
             lip=np.exp(-((bond-.10)/.067)**2)
             coverage=clip((1.12-edge_dist)*5)
-            color+=(coverage*(19*tone-39*joint+18*lip-11*grit))[...,None]
+            worked=refined.get('workedPaving') if refined else None
+            if worked:
+                span,rise,warp,thick,tonal=worked['bond']
+                v=(y+warp*broad+.14*mid)/rise
+                row=np.floor(v)
+                u=(x+warp*surface(x+26,y-28,.54)+.11*mid)/span+row*worked['stagger']
+                row_gap=np.abs(v-np.round(v))*rise
+                column_gap=np.abs(u-np.round(u))*span
+                gap=np.minimum(row_gap,column_gap)
+                chipped=clip((thick*(1.18+.78*chips)-gap)/thick)
+                edge=np.exp(-((gap-thick*1.31)/(thick*.62))**2)
+                tint=gradient_at(np.floor(u)*.73+.41,np.floor(v)*.81+.37)
+                paving=tonal[0]*tint-tonal[1]*chipped+tonal[2]*edge+tonal[3]*grit
+                color+=(coverage*paving)[...,None]
+                for cx,cy,rx,ry,angle in worked.get('seals',[]):
+                    if np.min(abs(x-cx))>rx*1.25 or np.min(abs(y-cy))>ry*1.25:continue
+                    ax,ay=(x-cx)/rx,(y-cy)/ry
+                    d=np.hypot(ax,ay)+.009*mid
+                    theta=np.arctan2(ay,ax)+math.radians(angle)
+                    main=np.exp(-((d-.94)/.026)**2)
+                    inner=np.exp(-((d-.79)/.018)**2)*clip(.30+1.45*np.sin(theta*7)**2)
+                    teeth=clip((.92-d)*15)*clip((d-.79)*20)*clip(np.cos(theta*12)-.75)
+                    cut=np.exp(-((d-.91)/.021)**2)
+                    mark=(main*.40+inner*.24+teeth*.50)*clip(.59+.66*mid)
+                    color=color*(1-mark[...,None])+np.array(worked['inlay'])*mark[...,None]-cut[...,None]*worked['cut']
+            else:
+                color+=(coverage*(19*tone-39*joint+18*lip-11*grit))[...,None]
         if mode=='snow':
             for track in theme.get('snowTracks',[]):
                 px,py,mx,my,qx,qy,_=track['route']
@@ -539,6 +565,13 @@ for x,y in ([] if theme else [(34,28),(9,25),(50,54)]):
         u,v=project(x+.64*math.sin(t*2)+rand.gauss(0,.15),y+t*3.2+rand.gauss(0,.19))
         r=rand.uniform(1,7)*(1-.55*t)
         draw.ellipse((u-r,v-r*.43,u+r,v+r*.43),fill=(42,24,24,rand.randint(14,53)))
+if refined and refined.get('workedPaving'):
+    for key,x,y in refined['workedPaving'].get('fixedStamps',[]):
+        iw,ih,px,py,_=meta[key]
+        with Image.open(out/f'{kit}_{key}.png') as art:
+            stamp=art.convert('RGBA').resize((round(iw),round(ih)),Image.Resampling.LANCZOS)
+        u,v=project(x,y)
+        canvas.paste(stamp,(round(u-px),round(v-py)),stamp.getchannel('A'))
 if theme and (out/f'{kit}_barleypatch.png').is_file():
     grass=Image.open(out/f'{kit}_barleypatch.png').convert('RGBA')
     for i in range(530):

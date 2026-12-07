@@ -866,6 +866,19 @@ def kit_shape(record,materials,seed):
         for j in range(5):
             u,v,jj=rng.uniform(-w*.49,w*.49),rng.uniform(-d*.41,d*.41),j*.71
             longbone(x+u,y+v,jj,min(w*.73,.7))
+    elif shape in ('linked_span','linked_floor'):
+        count=max(3,round(w/(1.42*d)))
+        for j in range(count+1):
+            t=j/count
+            px=(t-.5)*w
+            pz=h*(t-.5)-d*(.32 if shape=='linked_floor' else 2.4)*math.sin(t*math.pi)
+            a=(math.pi/2 if j%2 else 0)+.18*math.sin(j*2.63)
+            points=[]
+            for i in range(17):
+                q=i/16*math.tau
+                arc=math.sin(q)*d*.56
+                points.append(pt(px+d*.94*math.cos(q),arc*math.sin(a),pz+arc*math.cos(a)))
+            strand('Forged chain link',points,d*.16,mat)
     elif shape=='chain':
         for j in range(11):
             t=j/10
