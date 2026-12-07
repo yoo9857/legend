@@ -13,6 +13,9 @@ export type FrontAtlas = {
   split: number | null;
   cut: [number,number,number,number,number,number];
   drop: Drop | null;
+  span?: number;
+  runs?: [string,number,number,boolean][];
+  nearKeys?: Record<string,boolean>;
   sprites: Record<string,Sprite>;
 };
 
@@ -42,7 +45,7 @@ type FrontTile = {def:Sprite; raw:HTMLImageElement; x:number; y:number; depth:nu
 let cornerCanvas: HTMLCanvasElement | undefined;
 let cornerContext: CanvasRenderingContext2D | undefined;
 
-export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], atlas: FrontAtlas, root: string, sx: Screen, sy: Screen, w: number, h: number, actors: EnvEye[], span: number) {
+export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], atlas: FrontAtlas, root: string, sx: Screen, sy: Screen, w: number, h: number, actors: EnvEye[], span = 2) {
   const [rx,ry,lift,feather,alpha,steps] = atlas.cut;
   const output: {depth:number; draw:()=>void}[] = [];
   const joints: FrontTile[] = [];
@@ -56,10 +59,12 @@ export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], a
     if (x+sw < 0 || y+sh < 0 || x > w || y > h) continue;
     const raw = texture(root+p.key+'.png');
     if (!raw) continue;
-    const depth = p.x+p.y+.65+(p.key.includes('_corner_') ? 0 : span/2);
+    const isNear = atlas.nearKeys?.[p.key] ?? !atlas.runs;
+    const depth = p.x+p.y+(atlas.runs ? (isNear ? .36 : -.74) : .65+(p.key.includes('_corner_') ? 0 : (span ?? 2)/2));
     const tile = {def,raw,x,y,depth};
-    if (apex && jointVisible && (p===apex || p.key.startsWith('wall_front_x') && p.x+span/2===apex.x+.5 ||
-      p.key.startsWith('wall_front_y') && p.y+span/2===apex.y+.5)) joints.push(tile);
+    if (apex && jointVisible && (p===apex || p.key.startsWith('wall_front_x') && p.x+(span ?? 2)/2===apex.x+.5 ||
+      p.key.startsWith('wall_front_y') && p.y+(span ?? 2)/2===apex.y+.5)) joints.push(tile);
+    else if (!isNear) output.push({depth,draw:()=>ctx.drawImage(raw,x,y,sw,sh)});
     else submit([tile],depth);
   }
   if(joints.length){

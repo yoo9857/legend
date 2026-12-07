@@ -116,20 +116,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "fixed",
-        36,
-        0.5,
-        [
-          [
-            "locked_mouth",
-            0,
-            0
-          ]
-        ],
-        1.4,
-        []
-      ],
-      [
         "reserve",
         23,
         43,
