@@ -481,6 +481,124 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ]
     ]
   },
+  "5": {
+    "kit": "stone5",
+    "environment": "outdoor",
+    "darkness": 0.41,
+    "playerRadius": 4.15,
+    "ambient": "53,43,71",
+    "playerColor": "233,211,176",
+    "fireColor": "255,168,85",
+    "fireRadius": 2.65,
+    "density": 0.75,
+    "obstacles": [
+      "standing_stones_a",
+      "standing_stones_b",
+      "broken_stele"
+    ],
+    "clusters": [
+      [
+        "reserve",
+        35,
+        24,
+        [
+          [
+            "split_stone",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "ritual_vessels",
+          "offering_step",
+          "tallow_group"
+        ]
+      ],
+      [
+        "reserve",
+        20,
+        20,
+        [
+          [
+            "standing_stones_a",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "stone_shards",
+          "tallow_group"
+        ]
+      ],
+      [
+        "reserve",
+        46,
+        38,
+        [
+          [
+            "standing_stones_b",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "plateau_scrub",
+          "stone_shards"
+        ]
+      ],
+      [
+        "reserve",
+        18,
+        44,
+        [
+          [
+            "broken_stele",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "plateau_scrub",
+          "offering_step"
+        ]
+      ],
+      [
+        "reserve",
+        43,
+        12,
+        [
+          [
+            "votive_rope",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "ritual_vessels",
+          "tallow_group"
+        ]
+      ],
+      [
+        "fixed",
+        35.5,
+        0.5,
+        [
+          [
+            "brazier",
+            0,
+            0
+          ]
+        ],
+        1.45,
+        []
+      ]
+    ]
+  },
   "7": {
     "kit": "cave7",
     "environment": "underground",
