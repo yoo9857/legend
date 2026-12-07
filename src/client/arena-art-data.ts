@@ -599,6 +599,136 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ]
     ]
   },
+  "6": {
+    "kit": "hamlet6",
+    "environment": "outdoor",
+    "darkness": 0.23,
+    "playerRadius": 3.6,
+    "ambient": "103,122,125",
+    "playerColor": "255,215,153",
+    "fireColor": "255,165,85",
+    "fireRadius": 2.4,
+    "density": 0.77,
+    "obstacles": [
+      "stone_mound",
+      "mountain_pear",
+      "field_wall"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        25.5,
+        0.5,
+        [
+          [
+            "thatch_house",
+            0,
+            0
+          ]
+        ],
+        1.85,
+        [
+          "stubble",
+          "stubble",
+          "fallen_tile"
+        ]
+      ],
+      [
+        "fixed",
+        39.5,
+        0.5,
+        [
+          [
+            "thatch_store",
+            0,
+            0
+          ],
+          [
+            "brazier",
+            1.7,
+            0
+          ]
+        ],
+        2,
+        [
+          "fallen_tile",
+          "stubble"
+        ]
+      ],
+      [
+        "reserve",
+        21,
+        20,
+        [
+          [
+            "jar_platform",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fallen_tile",
+          "stubble",
+          "shallow_furrows"
+        ]
+      ],
+      [
+        "reserve",
+        40,
+        25,
+        [
+          [
+            "mountain_pear",
+            0,
+            0
+          ]
+        ],
+        2.35,
+        [
+          "ginseng_patch",
+          "ginseng_patch",
+          "stubble",
+          "shallow_furrows"
+        ]
+      ],
+      [
+        "reserve",
+        46,
+        47,
+        [
+          [
+            "field_wall",
+            0,
+            0
+          ]
+        ],
+        2,
+        [
+          "shallow_furrows",
+          "stubble",
+          "shallow_furrows"
+        ]
+      ],
+      [
+        "reserve",
+        16,
+        44,
+        [
+          [
+            "abandoned_handcart",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fallen_tile",
+          "ginseng_patch"
+        ]
+      ]
+    ]
+  },
   "7": {
     "kit": "cave7",
     "environment": "underground",

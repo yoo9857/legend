@@ -161,6 +161,17 @@ def theme_ground(x,y):
     else:
         dry=clip(path*.83+.13+mid*.21)
         color=color*(1-dry[...,None]*.48)+detail*dry[...,None]*.48
+    for tx,ty,rx,ry in theme.get('terraces',[]):
+        dx,dy=(x-tx)/rx,(y-ty)/ry
+        footprint=clip((1.08-(dx**4+dy**4)**.25)*6)*(1-.76*path)
+        course=((y-ty)-.19*(x-tx)+.46*broad+.18*mid)/1.35
+        step=course-np.floor(course)
+        ledge=np.exp(-((step-.19)/.087)**2)
+        shade_course=np.exp(-((step-.31)/.115)**2)
+        beds=12*noise(x*1.10,y*.22,3.4)
+        color+=footprint[...,None]*(ledge[...,None]*np.array((23,16,9))-shade_course[...,None]*np.array((34,30,23))+beds[...,None])
+        sprouts=clip(.58+.43*mid+.22*grit)*footprint*np.exp(-((step-.59)/.22)**2)
+        color=color*(1-sprouts[...,None]*.18)+np.array((89,106,66))*sprouts[...,None]*.18
     split=theme.get('split')
     if split:
         t=clip((x-size/2+broad*.9)/8+.5)
