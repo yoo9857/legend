@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import distance_transform_edt, map_coordinates
-from scipy.spatial import cKDTree
+from scipy.spatial import cKDTree, ConvexHull
 
 root = Path(__file__).resolve().parents[2]
 out = root / 'public/assets/env'
@@ -23,6 +23,7 @@ if kit_path.is_file():
         settings={r['kind']:json.loads(r['spec']) for r in csv.DictReader(kit_file) if r['kind'] in ('ground','round2')}
         theme=settings['ground']
         modern=settings.get('round2')
+refined=theme.get('terrainFinish') if theme else None
 atlas = root / 'src/client/arena-atlases' / f'{kit}.ts'
 source = atlas.read_text(encoding='utf8')
 ground = json.loads(re.search(r'ARENA_GROUND = (.*);', source)[1])
@@ -39,6 +40,24 @@ distance = distance_transform_edt(border)
 noise_table = rng.uniform(-1,1,(256,256))
 def noise(x,y,f):
     return map_coordinates(noise_table,[(y*f)%254,(x*f)%254],order=1,mode='wrap',prefilter=False)
+
+directions=np.array([(math.cos(i*math.tau/16),math.sin(i*math.tau/16)) for i in range(16)])
+gradient_table=np.random.default_rng(31329).integers(len(directions),size=(256,256))
+def gradient_at(u,v):
+    i,j=np.floor(u).astype(np.int32),np.floor(v).astype(np.int32)
+    a,b=u-i,v-j
+    ease=lambda t:t**3*(t*(t*6-15)+10)
+    def corner(di,dj):
+        index=gradient_table[(j+dj)&255,(i+di)&255]
+        return directions[index,0]*(a-di)+directions[index,1]*(b-dj)
+    k,l=ease(a),ease(b)
+    return 1.55*((corner(0,0)*(1-k)+corner(1,0)*k)*(1-l)+(corner(0,1)*(1-k)+corner(1,1)*k)*l)
+
+def gradient_noise(x,y,f):
+    return gradient_at((x*.83+y*.16)*f,(y*.83+x*.16)*f)
+
+def organic(x,y,f):
+    return .73*gradient_noise(x,y,f)+.27*gradient_noise(x+17.51,y-39.24,f*2.17)
 
 def cells(step):
     a,b=np.meshgrid(np.arange(-12,size+14,step),np.arange(-12,size+14,step))
@@ -118,13 +137,14 @@ def theme_ground(x,y):
     detail=np.array(theme['detail'])
     outside=np.array(theme['outside'])
     mode=theme['mode']
-    broad=noise(x,y,.39)
-    mid=noise(x+9,y,2.0)
-    chips=noise(x,y,11)
-    grit=noise(x,y,30)
+    surface = organic if refined else noise
+    broad=surface(x,y,.39)
+    mid=surface(x+9,y,2.0)
+    chips=surface(x,y,11)
+    grit=gradient_noise(x-8,y+1,30) if refined else noise(x,y,30)
     ao=map_coordinates(distance,[y-.5,x-.5],order=1,mode='nearest',prefilter=False)
     damp=clip((broad+.29)*.63+.14*mid)
-    color=shade+ (base-shade)*clip(.64+broad*.32+mid*.09)[...,None]
+    color=shade+ (base-shade)*clip(.64+broad*(.18 if refined else .32)+mid*.09)[...,None]
     grain=(7*mid+5*chips+4*grit)
     color+=grain[...,None]
     path=np.zeros_like(x)
@@ -135,30 +155,37 @@ def theme_ground(x,y):
         line,tone=bed(slabs,x+.26*mid,y+.46*broad)
         sub,_=bed(fractures,x+.30*mid,y+.21*broad)
         broken=clip(1-line/.085)
-        height=16*tone-26*broken+14*np.exp(-((line-.096)/.075)**2)-16*clip(1-sub/.052)*clip(.27+1.61*broad)
+        rock_relief=16*tone-26*broken+14*np.exp(-((line-.096)/.075)**2)-16*clip(1-sub/.052)*clip(.27+1.61*broad)
         if mode=='gravel':
             wash=clip(.56+.53*broad+.29*mid)*(1-.73*path)
-            color+=height[...,None]*(.16+.41*wash[...,None])
-            packed=noise(x*.52+y*.11,y*.89,3.6)
+            color+=rock_relief[...,None]*(.16+.41*wash[...,None])
+            packed=surface(x-41,y+13,3.6) if refined else noise(x*.52+y*.11,y*.89,3.6)
             color+=(path*(9*packed+4.6*chips))[...,None]
         elif mode=='moss':
-            color+=height[...,None]*(.23+.28*path[...,None])
+            color+=rock_relief[...,None]*(.23+.28*path[...,None])
         else:
-            color+=height[...,None]*(.65+.35*path[...,None])
+            color+=rock_relief[...,None]*(.65+.35*path[...,None])
     if mode=='dirt':
-        lawn=clip(.58+.78*broad+.39*mid-1.37*path)
+        lawn=clip(.32+.53*broad+.35*mid-1.18*path) if refined else clip(.58+.78*broad+.39*mid-1.37*path)
         color=color*(1-lawn[...,None]*.64)+ detail*lawn[...,None]*.64
+        if refined and refined.get('yardColor'):
+            packed=path*.65
+            for cx,cy,rx,ry in refined['yards']:
+                footprint=clip((1-np.hypot((x-cx)/rx,(y-cy)/ry)+.065*broad)*3.7)
+                packed=np.maximum(packed,footprint*.77)
+            yard=np.array(refined['yardColor'])+(8*mid+4*chips)[...,None]
+            color=color*(1-packed[...,None])+yard*packed[...,None]
         worn=clip(.45+.75*mid+.38*chips)*path
         color+=worn[...,None]*np.array((22,13,5))
-        matting=noise(x+y*.22,y,8)*chips*8*(1-path)
+        matting=(surface(x+11,y-9,8) if refined else noise(x+y*.22,y,8))*chips*8*(1-path)
         color+=matting[...,None]
-        breeze=noise(x*.54+y*.25,y*1.14,4.4)
+        breeze=surface(x-23,y,4.4) if refined else noise(x*.54+y*.25,y*1.14,4.4)
         pits,_=bed(fractures,x+.28*chips,y+.19*mid)
         rill=clip(1-pits/.037)*path*clip(.16+.65*mid)
-        relief=16*(noise(x+.15,y-.15,.6)-noise(x-.11,y+.11,.6))
+        relief=(3 if refined else 16)*(surface(x+.15,y-.15,.6)-surface(x-.11,y+.11,.6))
         color+=(relief+5*breeze-rill*13)[...,None]
     elif mode=='snow':
-        wind=noise(x*.28+y*.14,y*2.6,2.8)*6
+        wind=(surface(x+24,y,2.8) if refined else noise(x*.28+y*.14,y*2.6,2.8))*6
         scoured=clip((.25-broad+.22*mid)*.69)
         color=color*(1-path[...,None]*.45)+detail*path[...,None]*.45
         color-=((14*scoured-wind)+17*path*clip(.35+mid))[...,None]
@@ -175,7 +202,7 @@ def theme_ground(x,y):
         step=course-np.floor(course)
         ledge=np.exp(-((step-.19)/.087)**2)
         shade_course=np.exp(-((step-.31)/.115)**2)
-        beds=12*noise(x*1.10,y*.22,3.4)
+        beds=12*(surface(x+33,y-11,3.4) if refined else noise(x*1.10,y*.22,3.4))
         color+=footprint[...,None]*(ledge[...,None]*np.array((23,16,9))-shade_course[...,None]*np.array((34,30,23))+beds[...,None])
         sprouts=clip(.58+.43*mid+.22*grit)*footprint*np.exp(-((step-.59)/.22)**2)
         color=color*(1-sprouts[...,None]*.18)+np.array((89,106,66))*sprouts[...,None]*.18
@@ -206,7 +233,7 @@ def theme_ground(x,y):
         wet=clip((1-run)*10)
         strata=np.exp(-((course-.16)/.11)**2)-np.exp(-((course-.39)/.11)**2)
         cold=np.array(west['shadow'])+(np.array(west['base'])-np.array(west['shadow']))*basis[...,None]
-        cold+=(20*strata+12*mid-12*wet)[...,None]
+        cold+=(20*strata*(wet if refined else 1)+12*mid-12*wet)[...,None]
         line,tone=bed(slabs,x*east['scale']+.23*mid,y*east['scale']+.22*chips)
         hot=np.array(east['shadow'])+(np.array(east['base'])-np.array(east['shadow']))*basis[...,None]
         hot+=(19*tone+10*grit)[...,None]+np.exp(-((line-.087)/.067)**2)[...,None]*np.array(east['rim'])*.23
@@ -232,7 +259,7 @@ def theme_ground(x,y):
         color+=np.array(spec['glyph'])*inset[...,None]*.54
     sun=theme.get('dapple')
     if sun:
-        canopy=noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)
+        canopy=surface(x+51,y-15,.52)+.27*surface(x,y+5,1.1) if refined else noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)
         rays=clip((canopy-.13)*3.4)
         gleam=rays*sun['strength']*(.80+.20*clip(path))
         color=color*(1-gleam[...,None])+gleam[...,None]*np.array(sun['color'])
@@ -268,9 +295,18 @@ def theme_ground(x,y):
         color=color*(1-water[...,None])+(tint+(glint+4*chips)[...,None])*water[...,None]
     if modern:
         contrast=modern.get('groundContrast',34)
-        macro=noise(x+y*.19,y-x*.16,.47)
-        grooves=noise(x*.66+y*.26,y*1.51,4.2)
-        color+=(contrast*(.64*broad+.42*macro+.29*grooves+.17*grit)-6)[...,None]
+        macro=surface(x+29,y-36,.47) if refined else noise(x+y*.19,y-x*.16,.47)
+        grooves=surface(x-9,y+16,4.2) if refined else noise(x*.66+y*.26,y*1.51,4.2)
+        if refined:
+            contrast=refined['contrast']
+            color+=(contrast*(.36*broad+.22*macro+.43*grooves+.23*grit)-3)[...,None]
+            u,v=(x-y)*width/2,(x+y)*height/2
+            p,q=refined['surfaceScale']
+            dust=gradient_at(u/p+7.31,v/p-9.88)
+            grit_veil=gradient_at(u/q-31.3,v/q-5.04)
+            color+=(refined['surfaceDetail']*(.56*dust+.44*grit_veil))[...,None]
+        else:
+            color+=(contrast*(.64*broad+.42*macro+.29*grooves+.17*grit)-6)[...,None]
         if mode=='flagstone':
             centre=theme.get('court',[32,30,13,11])
             cx,cy,rx,ry=centre
@@ -319,7 +355,17 @@ def theme_ground(x,y):
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
     color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
-    if exterior.any() and modern:
+    if exterior.any() and refined:
+        depth=modern['edgeDepth']
+        extent=clip((edge+depth)/depth)
+        outer=outside+(color-outside)*extent[...,None]**2*.42
+        mist=np.array(refined['haze'])
+        valley=clip(1-extent)*refined['hazeStrength']
+        outer=outer*(1-valley[...,None])+valley[...,None]*mist
+        grain=(5*surface(x+72,y-42,.34)+3*chips)*extent
+        outer+=grain[...,None]
+        color[exterior]=outer[exterior]
+    elif exterior.any() and modern:
         extent=clip((edge+modern.get('edgeDepth',10)+.8)/modern.get('edgeDepth',10))
         landform=noise(x+y*.16,y-x*.20,.20)
         ridge=noise(x*.54+y*.31,y*1.68+2.3*landform,1.20)
@@ -356,6 +402,70 @@ for cx,cy in keys:
 draw=ImageDraw.Draw(canvas,'RGBA')
 def project(x,y):
     return (ox-minx+(x-y)*width/2,oy-miny+(x+y)*height/2)
+def landscape():
+    names=refined.get('backdrop',[])
+    if not names:return
+    art={key:Image.open(out/f'{kit}_{key}.png').convert('RGBA') for key in names}
+    choices=random.Random(45173)
+    draws=[]
+    depth=modern['edgeDepth']
+    for side in range(4):
+        for row,(away,separation,scale) in enumerate(refined['backdropRows']):
+            for lane in range(-separation,size+separation,separation):
+                across=lane+choices.uniform(-.23,.23)*separation
+                pad=away+choices.uniform(-.8,.8)
+                x,y=[(across,-pad),(-pad,across),(across,size+pad),(size+pad,across)][side]
+                key=names[(row+side+int(lane/separation))%len(names)] if side<2 else names[0]
+                draws.append((x+y,key,x,y,pad,scale*choices.uniform(.89,1.15)))
+    for _,key,x,y,pad,scale in sorted(draws):
+        stamp=art[key]
+        iw,ih,px,py,_=meta[key]
+        stamp=stamp.resize((round(iw*scale),round(ih*scale)),Image.Resampling.LANCZOS)
+        alpha=stamp.getchannel('A')
+        fog=max(0,min(.83,pad/depth*.64))
+        rgb=Image.blend(stamp.convert('RGB'),Image.new('RGB',stamp.size,tuple(refined['haze'])),fog)
+        alpha=alpha.point(lambda a:round(a*(1-fog*.66)))
+        u,v=project(x,y)
+        ox1,oy1=round(u-px*scale),round(v-py*scale)
+        ax,ay=np.meshgrid(np.arange(stamp.width)+ox1-ox+minx+.5,np.arange(stamp.height)+oy1-oy+miny+.5)
+        wx,wy=ax/width+ay/height,ay/height-ax/width
+        minimum=np.minimum.reduce([wx,wy,size-wx,size-wy])
+        alpha=Image.fromarray(np.uint8(np.asarray(alpha)*clip(-minimum*2)))
+        canvas.paste(rgb,(ox1,oy1),alpha)
+
+def shadow_stamps():
+    shadow=refined.get('casts')
+    if not shadow:return
+    shade=Image.new('L',canvas.size)
+    pen=ImageDraw.Draw(shade)
+    vector=modern['sun']['direction']
+    norm=math.hypot(vector[0],vector[1])
+    ux,uy=vector[0]/norm,vector[1]/norm
+    stretch=shadow['length']
+    items=[]
+    names=shadow.get('pieces',{})
+    for placement,x,y,parts,_,_ in spec['art']['clusters']:
+        if placement!='fixed':continue
+        x=x if x>=0 else size+x
+        y=y if y>=0 else size+y
+        for name,dx,dy in parts:
+            if name in names:
+                items.append((x+dx,y+dy,*names[name]))
+    for edge in shadow.get('walls',[]):
+        along,wide,deep,h=edge
+        for at in np.arange(wide/2,size,wide):
+            items.append((at,.55,wide,deep,h) if along=='x' else (.55,at,deep,wide,h))
+    for x,y,w,d,h in items:
+        offset=h*stretch
+        points=[project(x+dx*w*.5+ux*offset*t,y+dy*d*.5+uy*offset*t) for dx in (-1,1) for dy in (-1,1) for t in (0,1)]
+        pen.polygon([points[i] for i in ConvexHull(points).vertices],fill=shadow['strength'])
+        p,q=project(x,y)
+        pen.ellipse((p-w*width*.21,q-d*height*.24,p+w*width*.21,q+d*height*.24),fill=shadow['contact'])
+    canvas.paste(tuple(shadow['ink']),(0,0,canvas.width,canvas.height),shade.filter(ImageFilter.GaussianBlur(shadow['blur'])))
+
+if refined:
+    landscape()
+    shadow_stamps()
 talus=Image.open(out/f'{kit}_wall_corner_outer.png').convert('RGBA')
 scree=[]
 for side in range(4):

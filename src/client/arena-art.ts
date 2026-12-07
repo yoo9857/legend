@@ -22,7 +22,7 @@ export type ArenaSettings = {
   clusters: Cluster[];
 };
 type Arena = { settings: ArenaSettings; atlas: ArenaAtlas; root: string };
-type Layout = { props: MapProp[]; groundProps: MapProp[]; fires: MapProp[]; obstacles: Point[] };
+type Layout = { props: MapProp[]; groundProps: MapProp[]; fires: MapProp[]; obstacles: Point[]; bakedCasters: Set<MapProp> };
 
 const arenaByStage = new Map<number, Arena>();
 export function arenaArt(map: GameMap, floor: number): Arena | undefined {
@@ -47,10 +47,12 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
   const props: MapProp[] = [];
   const fires: MapProp[] = [];
   const obstacles: Point[] = [];
-  const add = (key: string, x: number, y: number) => {
+  const bakedCasters = new Set<MapProp>();
+  const add = (key: string, x: number, y: number, isBaked = false) => {
     if (ARENA_SPRITES[key]?.[4] && map.tiles[Math.floor(y) * map.w + Math.floor(x)] !== 0) return;
     const prop = { key, x, y };
     props.push(prop);
+    if (isBaked) bakedCasters.add(prop);
     if (key === 'brazier' || arena.atlas.ARENA_ROUND2?.lightKeys?.includes(key)) fires.push(prop);
   };
   for (const axis of ['x', 'y']) {
@@ -101,7 +103,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
       ? { x:x < 0 ? map.w+x : x, y:y < 0 ? map.h+y : y }
       : reserve(mode === 'spawn' ? map.spawn.x+x : x,mode === 'spawn' ? map.spawn.y+y : y);
     if (!p) return;
-    for (const [key,dx,dy] of parts) add(key,p.x+dx,p.y+dy);
+    for (const [key,dx,dy] of parts) add(key,p.x+dx,p.y+dy,mode === 'fixed' && !!arena.atlas.ARENA_ROUND2?.bakedShadows);
     if (flat.length) scatter(p,flat,radius);
   };
   for (const cluster of arena.settings.clusters) if (cluster[0] !== 'fixed') lay(cluster);
@@ -133,7 +135,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
       groundProps.push({key:flat[(p.noise >>> 5) % flat.length],x:p.x+.18+(p.noise % 64)/100,y:p.y+.18+((p.noise >>> 7) % 64)/100});
     }
   }
-  const layout = { props, groundProps, fires, obstacles };
+  const layout = { props, groundProps, fires, obstacles, bakedCasters };
   arenaCache.set(map,layout);
   return layout;
 }
@@ -167,7 +169,7 @@ function outdoorShadows(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w
   }
   for (const p of layout.props) {
     const meta = arena.atlas.ARENA_SPRITES[p.key];
-    if (!meta?.[4] || p.key.startsWith('wall_')) continue;
+    if (!meta?.[4] || p.key.startsWith('wall_') || layout.bakedCasters.has(p)) continue;
     const x = sx(p.x,p.y), y = sy(p.x,p.y);
     const cast = arena.atlas.ARENA_ROUND2?.shadow;
     const span = Math.min(cast ? 360 : 156,Math.max(42,meta[3]*(cast?.[2] ?? 1.38)));

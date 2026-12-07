@@ -4,12 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildFloorMap, findPath } from '../../src/sim/map.ts';
 import { STAGES, STAGE_FLOOR } from '../../src/data/saga.ts';
+import { ARENA_ATLASES } from '../../src/client/arena-atlas.ts';
 import { ARENA_ART_SETTINGS } from '../../src/client/arena-art-data.ts';
 const stage=Number(process.argv[2]);
 const stageInfo=STAGES[stage];
 const settings=ARENA_ART_SETTINGS[stage];
 if(!stageInfo||!settings)throw Error('Unknown arena '+stage);
 const place=stageInfo.place;
+const measureArt=process.argv.includes('art-metrics');
+const atlas=ARENA_ATLASES[settings.kit];
+const artSample=measureArt ? {kit:settings.kit,flat:Object.entries(atlas.ARENA_SPRITES).filter(([key,v])=>v[4]===0&&!key.startsWith('wall_')).map(([key])=>key)} : undefined;
 const prefix=stage===7?'7편-공통-'+place:stage+'편-'+place;
 const temp=mkdtempSync(join(tmpdir(),'legend-cave7-proof-')), dir=join(process.cwd(),'증거','화면');
 mkdirSync(dir,{recursive:true});
@@ -42,9 +46,13 @@ try {
     }
   };
   const send=(method,params={})=>new Promise(resolve=>{pending.set(++id,resolve);socket.send(JSON.stringify({id,method,params}));});
-  const page=async(expression)=>(await send('Runtime.evaluate',{expression,returnByValue:true})).result?.value;
+  const page=async(expression)=>(await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})).result?.value;
   const get=()=>world?.players.find(x=>x.id===actor);
   const shot=async(name)=>{
+    if (artSample) {
+      const stats=await page('window.sampleArenaArt('+JSON.stringify(artSample)+')');
+      console.log('ART_SAMPLE '+JSON.stringify({name,...stats}));
+    }
     const result=await send('Page.captureScreenshot',{format:'png'});
     writeFileSync(join(dir,prefix+'-'+name+'.png'),Buffer.from(result.data,'base64'));
     const p=get();
@@ -59,6 +67,41 @@ try {
     const request=window.requestAnimationFrame.bind(window);
     let last=0,fixed;
     window.samples=[];window.cpu=[];
+    window.sampleArenaArt=spec=>new Promise(resolve=>{
+      const proto=CanvasRenderingContext2D.prototype;
+      const raw=proto.drawImage;
+      const sprites=[], landmarks=[];
+      const keyRoot='/assets/env/'+spec.kit+'_';
+      const flat=new Set(spec.flat);
+      const gray=(array,i)=>.2126*array[i]+.7152*array[i+1]+.0722*array[i+2];
+      proto.drawImage=function(img,...args){
+        const src=img instanceof HTMLImageElement ? img.src : '';
+        if(args.length!==4||!src.includes(keyRoot)||!src.endsWith('.png')||!this.canvas.isConnected)return raw.call(this,img,...args);
+        const [x,y,w,h]=args;
+        const key=src.split(keyRoot)[1].slice(0,-4);
+        if(!flat.has(key)){
+          if(!key.startsWith('wall_')&&x>=0&&y>=0&&x+w<=this.canvas.width&&y+h<=this.canvas.height)landmarks.push({key,x,y,width:w,height:h});
+          return raw.call(this,img,...args);
+        }
+        const ax=Math.max(0,Math.floor(x)), ay=Math.max(0,Math.floor(y));
+        const aw=Math.min(this.canvas.width-ax,Math.max(1,Math.ceil(w))), ah=Math.min(this.canvas.height-ay,Math.max(1,Math.ceil(h)));
+        if(aw<4||ah<4)return raw.call(this,img,...args);
+        const before=this.getImageData(ax,ay,aw,ah).data;
+        raw.call(this,img,...args);
+        const after=this.getImageData(ax,ay,aw,ah).data;
+        let changed=0,strong=0,low=Infinity,high=-Infinity;
+        for(let i=0;i<before.length;i+=4){
+          const delta=Math.abs(gray(before,i)-gray(after,i));
+          if(delta>=13)changed++;
+          if(delta>=25){strong++;const u=(i>>>2)%aw;low=Math.min(low,u);high=Math.max(high,u);}
+        }
+        sprites.push({key,x,y,width:w,height:h,changed,strong,strongWidth:strong?high-low+1:0});
+      };
+      request(()=>{
+        proto.drawImage=raw;
+        resolve({sprites:sprites.filter(p=>p.strong>=10),candidateCount:sprites.length,landmarks});
+      });
+    });
     window.requestAnimationFrame=cb=>request(t=>{const start=performance.now();cb(t);if(window.bench&&last){samples.push(t-last);cpu.push(performance.now()-start)}last=t});
     const desc=Object.getOwnPropertyDescriptor(WebSocket.prototype,'onmessage');
     Object.defineProperty(WebSocket.prototype,'onmessage',{set(cb){desc.set.call(this,e=>{

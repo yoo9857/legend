@@ -674,12 +674,12 @@ def kit_shape(record,materials,seed):
         for i in range(5):
             phi=i*2.399
             u,v=w*.38*math.cos(phi),d*.40*math.sin(phi)
-            z=h*(.76+.12*math.cos(phi*2))
-            angular_wood('Pear crown fork',pt(.04,0,h*.45),pt(u,v,z),w*.04,wood,7)
+            crown_z=h*(.76+.12*math.cos(phi*2))
+            angular_wood('Pear crown fork',pt(.04,0,h*.45),pt(u,v,crown_z),w*.04,wood,7)
             for j in range(3):
-                c=pt(u+(j-1)*w*.10,v+w*.07*math.sin(j+i),z+j*.05)
+                c=pt(u+(j-1)*w*.10,v+w*.07*math.sin(j+i),crown_z+j*.05)
                 shale('Asymmetric pear canopy',c,(w*.23,d*.22,h*.15),i*7+j+seed,2,mat)
-                shale('Pear fruit',pt(u+(j-1)*w*.10,v-.12,z-h*.105),(.033,.031,.040),i+j,1,highlight)
+                shale('Pear fruit',pt(u+(j-1)*w*.10,v-.12,crown_z-h*.105),(.033,.031,.040),i+j,1,highlight)
     elif shape=='skeleton':
         for j in range(12):
             frac=j/11
@@ -801,6 +801,20 @@ def kit_shape(record,materials,seed):
         for i in range(3):
             cube('Threshold stair',pt(w*.07,-d*.50-i*.065,.05+i*.025),(w*.27,.26,.12),stone,a)
         plate_roof(*pt(0,0,h*.65),w*1.16,d*1.14,h*.42,a,highlight,wood)
+    elif shape=='maru':
+        for u in (-w*.47,-w*.16,w*.16,w*.47):
+            cube('Stone porch seat',pt(u,0,.11),(.24,d*.88,.22),stone,a)
+        for j in range(11):
+            u=-w*.478+j*w*.0957
+            cube('Open veranda decking',pt(u,0,h*.76),(w*.092,d,.081),wood,a)
+        angular_wood('Veranda lintel front',pt(-w*.52,-d*.45,h*.51),pt(w*.52,-d*.45,h*.51),.045,wood,8)
+    elif shape=='agungi':
+        for u in (-w*.36,w*.36):
+            shale('Hearth jamb',pt(u,0,h*.40),(w*.24,d*.51,h*.46),seed+int(u*100),2,stone)
+        shale('Hearth lintel',pt(0,0,h*.79),(w*.48,d*.52,h*.22),seed+19,2,stone)
+        cube('Blackened hearth mouth',pt(0,.025,h*.34),(w*.52,d*.21,h*.66),dark,a)
+        for u in (-w*.14,w*.13):
+            angular_wood('Hearth firewood',pt(u,-d*.76,.034),pt(u+.04,-d*.18,.074),.034,wood,7)
     elif shape in ('jar','bowl'):
         column(mat,z,[(0,w*.31,d*.31,0,0),(h*.11,w*.43,d*.43,0,0),(h*.57,w*.53,d*.53,0,0),(h*.81,w*.38,d*.38,0,0),(h*.98,w*.35,d*.35,0,0),(h,w*.42,d*.42,0,0),(h*.95,w*.31,d*.31,0,0),(h*.82,w*.28,d*.28,0,0)],'Turned ceramic',(x,y),20)
     elif shape=='wheel':
@@ -870,6 +884,12 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='drywall' and 'coping' in profile:
+            for j in range(10+k%2):
+                u=-3.72+j*.76+.075*math.sin(j*2.1+k)
+                form('rock',u,-.82+.12*math.sin(j+k),-.10,.78,.80,.26+.13*math.sin(j*1.8+k)**2,'stone' if j%3 else 'rock',13*math.sin(j+k),k*37+j)
+                if (j+k)%4==0:form('grass',u-.11,-.53,-.012,.54,.36,.17,'reed',12*j,j+k)
+            return
         if style=='barrier':
             for j in range(4):
                 u=-3.31+j*2.09+.13*math.sin(j+k)
@@ -994,6 +1014,37 @@ def sculpt_edge(profile,ms,k,axis,low):
             hh=.71+.6*math.sin(j*1.3+k)**2
             form('slab',u,-1.26,.21,1.19,1.12,hh,'rock',7*j-13,j+k)
             if j%2:form('seal',u,-.60,.92,.18,.05,.24,'paper',13*math.sin(j+k),j+k)
+    elif style=='drywall' and 'coping' in profile:
+        levels,lower,upper=profile['coping']
+        tree_x=profile['treeOffset'][k%len(profile['treeOffset'])]
+        form('ridge_rock',-.04,-1.04,-.28,8.33,2.40,.64,'earth',3*math.sin(k),k)
+        for level in range(levels):
+            course=(upper-lower)*(.5+.5*math.sin(k*1.71+level))
+            for j in range(11):
+                u=-3.88+j*.77+(.14 if level%2 else 0)+.10*math.sin(j*2.63+k*1.43+level)
+                if k==profile['brushGate'] and abs(u)<1.19 and level>0:continue
+                height=(lower+course)*(.82+.29*math.sin(j*1.33+level*2+k)**2)
+                form('rock',u,-.58-.05*level+.12*math.sin(j+k),.03+level*lower,.91-.05*level,.80-.087*level,height,'stone' if (j+level)%4 else 'rock',16*math.sin(j+k-2*level),k*121+level*13+j)
+                if level==levels-1 and (j+k)%4==2:
+                    form('moss',u+.05,-.68,lower*(levels-1)+.05,.49,.45,.24,'lichen',0,j+k)
+        if k==profile['brushGate']:
+            for side in (-1,1):
+                form('post',side*1.16,-.70,.03,.26,.22,1.50,'wood',0,k)
+            form('rail',.0,-.72,1.42,2.61,.19,.22,'wood',0,k)
+            for j in range(6):
+                form('beam',-.96+j*.38,-.69,1.57,.57,.15,.19,'reed',(-1)**j*11,j+k)
+        if k in profile['roofBreak'] and along:
+            form('hut',-1.58,-2.04,.02,2.92+(k%3)*.20,1.62,2.73+(k%3)*.29,'clay' if k%2 else 'earth',-13+5*k,k)
+        for u in (tree_x,tree_x-4.45 if tree_x>0 else tree_x+4.45):
+            kind='pine' if (k+(u>0))%3==1 else 'pear'
+            height=profile['treeHeight'][k%len(profile['treeHeight'])]*(1.05 if u==tree_x else .85)
+            form(kind,u,-1.76,.05,1.77+.11*(k%3),1.44,height,'foliage',19*math.sin(u+k),k*23+int(10*u))
+        if axis==profile['terracedSide']:
+            for j,z in enumerate(profile['terraceSteps'][:3]):
+                v=-profile['terraceBands'][j+1]
+                form('slab',.03,v,-.36+z*.13,8.15,1.76,.32+z*.41,'earth',2.3*math.sin(k+j),k+j)
+                for i in range(8):
+                    form('rock',-3.57+i*1.01,v+.84,-.12+z*.46,1.02,.58,.43,'rock' if i%3 else 'stone',16*math.sin(i+k),k*19+i)
     elif style=='drywall':
         if k==1 and along:
             form('slab',.07,-1.52,-.35,8.20,1.42,.50,'earth',4,k)
