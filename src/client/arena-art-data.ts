@@ -1267,8 +1267,8 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ],
       [
         "fixed",
-        27.5,
-        0.5,
+        22.5,
+        0.77,
         [
           [
             "guardian_west",
@@ -1281,8 +1281,8 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ],
       [
         "fixed",
-        37.5,
-        0.5,
+        44.8,
+        0.77,
         [
           [
             "guardian_east",
@@ -1295,8 +1295,8 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ],
       [
         "fixed",
-        25.5,
-        0.5,
+        19.5,
+        0.55,
         [
           [
             "red_brazier",
@@ -1309,8 +1309,8 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ],
       [
         "fixed",
-        39.5,
-        0.5,
+        47.25,
+        0.55,
         [
           [
             "red_brazier",
