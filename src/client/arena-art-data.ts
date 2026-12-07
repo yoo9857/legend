@@ -510,7 +510,7 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     "environment": "outdoor",
     "darkness": 0.28,
     "playerRadius": 3.7,
-    "ambient": "46,37,62",
+    "ambient": "64,69,80",
     "playerColor": "241,226,194",
     "fireColor": "255,173,91",
     "fireRadius": 1.4,
@@ -881,6 +881,90 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         [
           [
             "inscribed_socket",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        32.6,
+        4.35,
+        [
+          [
+            "seal_folds",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        39.2,
+        4.5,
+        [
+          [
+            "wax_plates",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        33.6,
+        8,
+        [
+          [
+            "bowl_wick",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        36.75,
+        7.6,
+        [
+          [
+            "seal_folds",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        26.5,
+        18.3,
+        [
+          [
+            "granite_spalls",
+            0,
+            0
+          ]
+        ],
+        0,
+        []
+      ],
+      [
+        "fixed",
+        36.1,
+        21.7,
+        [
+          [
+            "faded_witness",
             0,
             0
           ]
