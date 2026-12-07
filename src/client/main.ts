@@ -1,6 +1,6 @@
 import { CLASSES, MONSTERS, RARITIES, RULES, itemScore } from '../data/content.ts';
 import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
-import { PASSIVES, STAGES, STAGE_COUNT, STAGE_FLOOR, WEAPONS, describeChoice } from '../data/saga.ts';
+import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
 import { createVfx } from './vfx.ts';
@@ -8,7 +8,7 @@ import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
 import type { Conn } from '../net/transport.ts';
 import { isWall, zoneAt } from '../sim/map.ts';
-import { buildMonumentalDungeonFloor, drawMonumentalDungeonWall, dungeonTerrainReady, MONUMENTAL_WALL_HEIGHT } from './dungeon-terrain.ts';
+import { caveLight, caveSprites, drawCaveGround, hasCave } from './cave7.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
 import { beginBladeSwing } from './blade-motion.ts';
@@ -45,7 +45,6 @@ let prev: Frame | undefined;
 let curr: Frame | undefined;
 let drawnMap: GameMap | undefined;
 let floor: IsoFloor | undefined;
-let monumentalFloor = false;
 let walls: { x: number; y: number }[] = [];
 let miniCanvas: HTMLCanvasElement | undefined;
 let miniScale = 3;
@@ -467,21 +466,15 @@ function frame(now: number): void {
   if (!c || !f || !c.map) return;
   const snap = f.snap;
   const map = c.map;
+  const cave = hasCave(map, snap.floor);
   if (map !== drawnMap) {
     drawnMap = map;
-    monumentalFloor = false;
-    floor = map.props ? undefined : buildIsoFloor(map);
-    walls = map.props ? [] : edgeWalls(map);
+    floor = map.props || cave ? undefined : buildIsoFloor(map);
+    walls = map.props || cave ? [] : edgeWalls(map);
     if (map.name) banner = { text: map.name, born: now };
     faceDir.clear();
     miniCanvas = buildMiniCanvas(map);
   }
-  const monumentalStage = !map.props && (snap.floor === STAGE_FLOOR + 7);
-  if (monumentalStage && !monumentalFloor && dungeonTerrainReady()) {
-    floor = buildMonumentalDungeonFloor(map);
-    monumentalFloor = true;
-  }
-
   const a = Math.min(1, (now - f.time) / TICK_MS);
   const at = (e: { id: number; x: number; y: number }) => {
     const p = prev?.pos.get(e.id);
@@ -504,7 +497,12 @@ function frame(now: number): void {
 
   if (floor) ctx.drawImage(floor.canvas, sx(0, 0) - floor.ox, sy(0, 0) - floor.oy);
   if (map.props) drawEnvGround(ctx, sx(0, 0), sy(0, 0), W, H);
-  const env = map.props ? envSprites(ctx, map, sx, sy, W, H, me ? { x: W / 2, y: H / 2, depth: cam.x + cam.y } : undefined) : undefined;
+  if (cave) {
+    drawCaveGround(ctx, sx, sy, W, H, map);
+    caveLight(ctx, map, sx, sy, W, H, snap.players.filter(p => p.alive).map(at), now);
+  }
+  const eye = me ? { x: cave ? sx(cam.x, cam.y) : W / 2, y: cave ? sy(cam.x, cam.y) : H / 2, depth: cam.x + cam.y } : undefined;
+  const env = cave ? caveSprites(ctx, map, sx, sy, W, H, eye, now) : map.props ? envSprites(ctx, map, sx, sy, W, H, eye) : undefined;
   if (env) for (const u of env.under) u.draw();
 
 
@@ -532,12 +530,12 @@ function frame(now: number): void {
   for (const w of walls) {
     const x = sx(w.x, w.y);
     const y = sy(w.x, w.y);
-    const wallHeight = monumentalFloor ? MONUMENTAL_WALL_HEIGHT : WALL_H;
+    const wallHeight = WALL_H;
     if (x < -ISO_W || x > W + ISO_W || y < -ISO_H * 2 || y > H + wallHeight + ISO_H) continue;
     const depth = w.x + w.y + 1;
-    const fadeDepth = monumentalFloor ? 8 : 4;
+    const fadeDepth = 4;
     const hides = me && depth > meDepth && Math.abs(x - W / 2) < ISO_W * 1.1 && y - wallHeight < H / 2 && y + ISO_H > H / 2 - 70 && depth - meDepth < fadeDepth;
-    sprites.push({ depth, draw: () => (monumentalFloor ? drawMonumentalDungeonWall : drawWall)(ctx, map, w.x, w.y, x, y, now, hides ? 0.35 : 1) });
+    sprites.push({ depth, draw: () => drawWall(ctx, map, w.x, w.y, x, y, now, hides ? 0.35 : 1) });
   }
 
   const onScreen = (x: number, y: number, pad: number) => x > -pad && x < W + pad && y > -pad && y < H + pad * 2;
@@ -698,7 +696,7 @@ function frame(now: number): void {
   lastFrame = now;
   if (snap.tick % 200 === 0) vfx.forget(new Set(snap.projectiles.map((pr) => pr.id)));
 
-  {
+  if (!cave) {
     const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(1, 'rgba(0,0,0,0.88)');
