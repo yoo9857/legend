@@ -27,6 +27,7 @@ export function preloadUiArt(): void {
   preloadIcons('panel', ['minimap']);
   preloadIcons('plaque', ['title', 'toast']);
   preloadIcons('item', ITEM_BASES.map((b) => b.id));
+  preloadIcons('role', ['blade', 'archer', 'mystic']);
 }
 
 export const itemArtId = (name: string): string | undefined => ITEM_BASES.find((b) => name.endsWith(b.name))?.id;

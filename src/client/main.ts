@@ -1,7 +1,7 @@
-import { CLASSES, MONSTERS, RARITIES, RULES, itemScore } from '../data/content.ts';
+import { CLASSES, MONSTERS, RULES } from '../data/content.ts';
 import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
-import { sellPrice } from '../sim/world.ts';
+import { createBag } from './bag.ts';
 import { createOverlays } from './overlays.ts';
 import { createVfx } from './vfx.ts';
 import { botThink } from '../bot/brain.ts';
@@ -10,21 +10,18 @@ import type { Conn } from '../net/transport.ts';
 import { isWall, zoneAt } from '../sim/map.ts';
 import { arenaAir, arenaArt, arenaLight, arenaSprites, drawArenaGround } from './arena-art.ts';
 import type { GameMap } from '../sim/map.ts';
-import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
+import type { ClassId, GameEvent } from '../sim/types.ts';
 import { beginBladeSwing } from './blade-motion.ts';
 import type { BladeSwing } from './blade-motion.ts';
 import type { Snapshot } from '../sim/world.ts';
 import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawImageSprite, drawWall, edgeWalls, figureHeight, hasOwnImage, isoX, isoY, loadSprites, unIso } from './sprites.ts';
 import type { IsoFloor } from './sprites.ts';
 import { GROUND_MINI_COLOR, drawEnvGround, envSprites } from './env.ts';
-import { drawDrop, drawFill, drawHudIcon, drawMinimapFrame, drawPlaque, drawSlot, drawVitals, framedBar, itemArtId, minimapInsets, preloadUiArt } from './ui-art.ts';
+import { drawDrop, drawFill, drawHudIcon, drawMinimapFrame, drawPlaque, drawSlot, drawVitals, framedBar, minimapInsets, preloadUiArt } from './ui-art.ts';
 import type { SlotKind } from './ui-art.ts';
 
 const TICK_MS = 50;
 const CLASS_COLOR: Record<ClassId, string> = { blade: '#e8c15a', archer: '#6fcf7a', mystic: '#6fb7ff' };
-const RARITY_COLOR = RARITIES.map((r) => r.color);
-const STAT_NAME: Record<StatKey, string> = { might: '근력', vigor: '체력', mind: '영력', agility: '민첩' };
-const SLOT_NAME: Record<Slot, string> = { weapon: '무기', armor: '방어구', charm: '장신구' };
 const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';
 const MAX_FLOATERS = 70;
 
@@ -32,7 +29,6 @@ const el = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = el('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const joinBox = el('join');
-const bagBox = el('bag');
 const msgBox = el('msg');
 const hubBox = el('hub');
 const levelBox = el('levelup');
@@ -54,13 +50,12 @@ const faceDir = new Map<number, number>();
 let cam = { x: 0, y: 0 };
 let banner = { text: '', born: -1e9 };
 let toast = { text: '', born: -1e9 };
-let bagOpen = false;
-let bagKey = '';
 preloadIcons('skill', [...Object.keys(WEAPONS), ...Object.keys(PASSIVES)]);
 preloadUiArt();
 const vfx = createVfx();
 let lastFrame = 0;
 const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
+const bag = createBag({ client: () => client, snap: () => curr?.snap });
 let hubKey = '';
 let levelKey = '';
 let pickedKey = '';
@@ -179,7 +174,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   for (const [id, p] of pos) lastPos.set(id, p);
   if (lastPos.size > 2000) lastPos.clear();
 
-  if (bagOpen) renderBag();
+  bag.render();
   renderHub(snap);
   renderLevelUp();
   overlays.render();
@@ -296,12 +291,7 @@ const mouse = { x: 0, y: 0, left: false, right: false };
 addEventListener('keydown', (e) => {
   if (!client) return;
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
-  if ((e.code === 'KeyI' || e.code === 'Tab') && !e.repeat) {
-    bagOpen = !bagOpen;
-    bagBox.style.display = bagOpen ? 'block' : 'none';
-    bagKey = '';
-    if (bagOpen) renderBag();
-  }
+  if ((e.code === 'KeyI' || e.code === 'Tab') && !e.repeat) bag.toggle();
   if (!e.repeat) {
     const now = performance.now();
     if (e.code === 'Digit1' || e.code === 'Numpad1') pick(0);
@@ -311,7 +301,10 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') resultBox.style.display = 'none';
     if (e.code === 'KeyM') overlays.toggleMap();
     if (e.code === 'KeyK') overlays.toggleTree();
-    if (e.code === 'Escape') overlays.close();
+    if (e.code === 'Escape') {
+      overlays.close();
+      bag.close();
+    }
     if (e.code === 'KeyH' && curr?.snap.run) {
       if (now - leaveAsked < 2500) client.leave();
       else toast = { text: '판을 접으려면 H 를 한 번 더 (버틴 만큼만 받는다)', born: now };
@@ -355,83 +348,18 @@ setInterval(() => {
   client.sendInput({ mx: mv.x / ml, my: mv.y / ml, ax: aim.x / al, ay: aim.y / al, attack: mouse.left, skill });
 }, TICK_MS);
 
-function describe(it: Item): string {
-  const parts: string[] = [];
-  if (it.atk) parts.push(`공격 +${it.atk}`);
-  if (it.def) parts.push(`방어 +${it.def}`);
-  for (const k of Object.keys(it.stats) as StatKey[]) parts.push(`${STAT_NAME[k]} +${it.stats[k]}`);
-  return parts.join(', ');
-}
-
-function renderBag(): void {
-  const you = client?.you;
-  if (!you) return;
-  const key = JSON.stringify([you.base, you.statPoints, you.equip, you.bag, you.atk, you.def, you.gold]);
-  if (key === bagKey) return;
-  bagKey = key;
-  bagBox.textContent = '';
-  const add = (tag: string, text: string, cls = '', parent: HTMLElement = bagBox) => {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    if (cls) node.className = cls;
-    parent.appendChild(node);
-    return node;
-  };
-
-  add('h3', `능력치  (남은 점수 ${you.statPoints})`);
-  for (const k of Object.keys(STAT_NAME) as StatKey[]) {
-    const row = add('div', '', 'row');
-    add('span', `${STAT_NAME[k]}  ${you.base[k]}`, '', row);
-    if (you.statPoints > 0) add('button', '+', '', row).addEventListener('click', () => client?.spend(k));
-  }
-  add('div', `공격력 ${you.atk} · 방어력 ${you.def}`, 'row dim');
-
-  add('h3', '착용 중');
-  for (const slot of Object.keys(SLOT_NAME) as Slot[]) {
-    const it = you.equip[slot];
-    const row = add('div', '', 'row');
-    add('span', SLOT_NAME[slot], 'dim', row);
-    const art = it ? itemArtId(it.name) : undefined;
-    const pic = art ? iconElement('item', art) : undefined;
-    if (pic) row.appendChild(pic);
-    const name = add('span', it ? `${it.name} (${describe(it)})` : '없음', it ? '' : 'dim', row);
-    if (it) name.style.color = RARITY_COLOR[it.rarity];
-  }
-
-  add('h3', `가방  ${you.bag.length}칸  (누르면 착용)`);
-  if (you.bag.length === 0) add('div', '비어 있음', 'dim');
-  for (const it of you.bag) {
-    const cur = you.equip[it.slot];
-    const better = !cur || itemScore(it) > itemScore(cur);
-    const btn = add('button', `${better ? '▲ ' : ''}[${SLOT_NAME[it.slot]}] ${it.name} · ${describe(it)}`, 'item');
-    const art = itemArtId(it.name);
-    const pic = art ? iconElement('item', art) : undefined;
-    if (pic) btn.prepend(pic);
-    btn.style.color = RARITY_COLOR[it.rarity];
-    btn.addEventListener('click', () => client?.equip(it.id));
-    {
-      btn.title = `오른쪽 누름: 금화 ${sellPrice(it)} 에 판다`;
-      btn.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        client?.sell(it.id);
-      });
-    }
-  }
-  if (you.bag.length) add('div', '왼쪽 누름 착용 · 오른쪽 누름 판매', 'dim');
-}
-
 function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
   const s = (miniScale = map.w > 100 ? 1 : 3);
   const cv = document.createElement('canvas');
   cv.width = map.w * s;
   cv.height = map.h * s;
   const g = cv.getContext('2d') as CanvasRenderingContext2D;
-  g.fillStyle = 'rgba(10,8,14,0.85)';
+  g.fillStyle = 'rgba(14,9,7,0.9)';
   g.fillRect(0, 0, cv.width, cv.height);
-  g.fillStyle = '#4a4260';
+  g.fillStyle = '#5c4a34';
   for (let y = 0; y < map.h; y++)
     for (let x = 0; x < map.w; x++) {
-      if (map.ground) g.fillStyle = GROUND_MINI_COLOR[map.ground[y * map.w + x]] ?? '#4a4260';
+      if (map.ground) g.fillStyle = GROUND_MINI_COLOR[map.ground[y * map.w + x]] ?? '#5c4a34';
       if (map.ground && isWall(map, x, y)) g.globalAlpha = 0.45;
       if (map.ground || !isWall(map, x, y)) g.fillRect(x * s, y * s, s, s);
       g.globalAlpha = 1;
@@ -664,7 +592,7 @@ function frame(now: number): void {
         }
         drawPlayer(ctx, x, y, pl.cls, CLASS_COLOR[pl.cls], face.x, face.y * 2, Math.hypot(mv.dx, mv.dy) > 0.01, now, pl.alive, bladeSwings.get(pl.id));
         const top = y - figureHeight(pl.cls);
-        text(pl.name, x, top - 12, 13, pl.id === c.id ? '#ffffff' : '#cfc8dd', 'center');
+        text(pl.name, x, top - 12, 13, pl.id === c.id ? '#ffffff' : '#d8ccb4', 'center');
         if (pl.alive) bar(x - 18, top - 8, 36, 4, pl.hp / pl.maxHp, '#58d06a');
       },
     });
@@ -793,13 +721,13 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
   if (now - toast.born < 3000) {
     ctx.font = `bold 14px ${FONT}`;
     drawPlaque(ctx, 'toast', W / 2, H - 155, ctx.measureText(toast.text).width + 160);
-    text(toast.text, W / 2, H - 150, 14, '#e2c8ff', 'center');
+    text(toast.text, W / 2, H - 150, 14, '#f0e2c0', 'center');
   }
   if (!me.alive) {
     ctx.fillStyle = 'rgba(40,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
     text('쓰러졌다', W / 2, H / 2 - 10, 44, '#ff8a8a', 'center');
-    text(snap.run ? '일행이 버티면 그 곁에서 다시 일어난다' : '곧 시작 지점에서 다시 일어난다', W / 2, H / 2 + 24, 15, '#e8e4f0', 'center');
+    text(snap.run ? '일행이 버티면 그 곁에서 다시 일어난다' : '곧 시작 지점에서 다시 일어난다', W / 2, H / 2 + 24, 15, '#ece2cc', 'center');
   }
 }
 
@@ -813,7 +741,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     const zone = curr?.snap && client?.map ? zoneAt(client.map, me.x, me.y) : undefined;
     drawPlaque(ctx, 'title', W / 2, 20, 320);
     text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
-    text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#cfc8dd', 'center');
+    text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#d8ccb4', 'center');
     if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 74, 13, '#7fe9ff', 'center');
     return;
   }
@@ -835,7 +763,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const killText = `처치 ${mine.kills} · 금화 +${mine.gold}`;
   ctx.font = `bold 12px ${FONT}`;
   drawHudIcon(ctx, 'kill', W / 2 - ctx.measureText(killText).width / 2 - 20, killY - 13, 16);
-  text(killText, W / 2, killY, 12, '#9a90ad', 'center');
+  text(killText, W / 2, killY, 12, '#a8987e', 'center');
 
   const bosses = snap.monsters.filter((m) => m.elite && MONSTERS[m.type].patterns);
   bosses.slice(0, 2).forEach((b, i) => {
@@ -849,7 +777,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const gap = 6;
   const items: { id: string; group: string; kind: SlotKind; name: string; lv: string; color: string; cd?: number }[] = [
     ...mine.weapons.map((w) => ({ id: w.id, group: 'skill', kind: (WEAPONS[w.id].evolved ? 'evolved' : 'weapon') as SlotKind, name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
-    ...Object.keys(mine.passives).map((k) => ({ id: k, group: 'skill', kind: 'passive' as SlotKind, name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#cfc8dd' })),
+    ...Object.keys(mine.passives).map((k) => ({ id: k, group: 'skill', kind: 'passive' as SlotKind, name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#d8ccb4' })),
     { id: 'dash', group: 'hud', kind: 'dash', name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
   ];
   const x0 = W / 2 - (items.length * (size + gap) - gap) / 2;
@@ -866,6 +794,8 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
       if (pic) ctx.drawImage(pic, x + 2, y + 2, size - 4, size - 4);
     }
     if (!pic) text(it.name.length > 4 ? it.name.slice(0, 4) : it.name, x + size / 2, y + 28, it.name.length > 3 ? 11 : 13, '#ffffff', 'center');
+    ctx.fillStyle = 'rgba(12,7,5,0.78)';
+    ctx.fillRect(x + size / 2 - 17, y + size - 19, 34, 15);
     text(it.lv, x + size / 2, y + size - 7, 11, it.color, 'center');
     if (it.cd && it.cd > 0.05) {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -879,12 +809,12 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   if (ts < 1) {
     ctx.globalAlpha = ts < 0.08 ? ts / 0.08 : ts > 0.8 ? (1 - ts) / 0.2 : 1;
     text(story.title, W / 2, H * 0.24, 30, '#f0d48a', 'center');
-    story.lines.forEach((line, i) => text(line, W / 2, H * 0.24 + 34 + i * 24, i === 0 ? 14 : 16, i === 0 ? '#9a90ad' : '#e8e4f0', 'center'));
+    story.lines.forEach((line, i) => text(line, W / 2, H * 0.24 + 34 + i * 24, i === 0 ? 14 : 16, i === 0 ? '#a8987e' : '#ece2cc', 'center'));
     ctx.globalAlpha = 1;
   }
 
   if (run.wait > 0 && levelBox.style.display === 'none') text(`일행이 고르는 중 · ${run.wait}`, W / 2, H / 2 - 90, 18, '#bff3ff', 'center');
-  text('H 두 번 : 판 접기', W - 16, H - 14, 11, '#6f6880', 'right');
+  text('H 두 번 : 판 접기', W - 16, H - 14, 11, '#7d6f5c', 'right');
 }
 
 requestAnimationFrame(frame);
