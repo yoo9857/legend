@@ -1,6 +1,6 @@
 import { endRun, pickUpgrade, rerollChoices, startStage } from '../sim/run.ts';
 import type { Profile } from '../sim/types.ts';
-import { addPlayer, createWorld, equipItem, exportProfile, forgeItem, learnNode, privateView, resetTree, recallToVillage, removePlayer, sellItem, snapshot, spendStat, step } from '../sim/world.ts';
+import { addPlayer, createWorld, equipItem, exportProfile, forgeItem, learnNode, privateView, resetTree, removePlayer, sellItem, snapshot, spendStat, step } from '../sim/world.ts';
 import type { World } from '../sim/world.ts';
 import { DT, MAX_PLAYERS, PROTOCOL, TICK_RATE, parseClientMsg } from './protocol.ts';
 import type { ServerMsg } from './protocol.ts';
@@ -17,15 +17,15 @@ export class GameServer {
 
   private store: ProfileStore | undefined;
 
-  constructor(seed: number, startFloor = 1, opts: { saga?: boolean; store?: ProfileStore; allStages?: boolean } = {}) {
-    this.world = createWorld(seed, startFloor, opts.saga ?? false);
+  constructor(seed: number, opts: { store?: ProfileStore; allStages?: boolean } = {}) {
+    this.world = createWorld(seed);
     this.world.allStages = opts.allStages ?? false;
     this.store = opts.store;
   }
 
   private persist(c: Client): void {
     const p = this.world.players.get(c.pid);
-    if (p && this.store && this.world.saga) this.store.save(c.key, exportProfile(p));
+    if (p && this.store) this.store.save(c.key, exportProfile(p));
   }
 
   get playerCount(): number {
@@ -59,7 +59,7 @@ export class GameServer {
       if (this.clients.size >= MAX_PLAYERS) return this.reject(conn, '방이 가득 찼습니다');
       const key = `${msg.name}/${msg.cls}`;
       for (const c of this.clients.values()) if (c.key === key) return this.reject(conn, '같은 이름과 역할이 이미 들어와 있습니다');
-      const p = addPlayer(this.world, msg.name, msg.cls, this.world.saga ? this.store?.load(key) : undefined);
+      const p = addPlayer(this.world, msg.name, msg.cls, this.store?.load(key));
       this.clients.set(conn, { pid: p.id, ack: 0, key });
       this.send(conn, { t: 'welcome', id: p.id, seed: this.world.seed, tickRate: TICK_RATE });
       return;
@@ -74,8 +74,6 @@ export class GameServer {
       p.input = { mx: msg.mx, my: msg.my, ax: msg.ax, ay: msg.ay, attack: msg.attack, skill: msg.skill };
     } else if (msg.t === 'equip') {
       if (equipItem(this.world, p.id, msg.item)) this.persist(client);
-    } else if (msg.t === 'recall') {
-      if (!this.world.saga) recallToVillage(this.world);
     } else if (msg.t === 'stat') {
       if (spendStat(this.world, p.id, msg.key)) this.persist(client);
     } else if (msg.t === 'start') {

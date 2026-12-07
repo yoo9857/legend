@@ -44,7 +44,7 @@ test('사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 
 });
 
 test('무공의 합: 끝 단계 무공과 짝 심법이 모이면 합이 선택지에 나오고, 고르면 바뀐다', () => {
-  const w = createWorld(12, 0, true);
+  const w = createWorld(12);
   const p = addPlayer(w, 'hero', 'blade');
   startStage(w, 1);
   const r = p.run;
@@ -74,7 +74,7 @@ test('무공의 합: 끝 단계 무공과 짝 심법이 모이면 합이 선택�
 });
 
 test('다시 뽑기: 정해진 횟수만 되고, 선택지가 없을 때는 되지 않는다', () => {
-  const w = createWorld(13, 0, true);
+  const w = createWorld(13);
   const p = addPlayer(w, 'hero', 'archer');
   startStage(w, 1);
   const r = p.run;
@@ -104,7 +104,7 @@ test('싸움터: 시작 자리가 열려 있고 네 귀퉁이까지 걸어갈 �
 });
 
 test('거점: 사가 모드의 마을에는 요괴가 없고, 닫힌 편은 열 수 없다', () => {
-  const w = createWorld(1, 1, true);
+  const w = createWorld(1);
   const p = addPlayer(w, 'hero', 'blade');
   assert.equal(w.floor, 0);
   assert.equal(w.monsters.size, 0);
@@ -119,7 +119,7 @@ test('거점: 사가 모드의 마을에는 요괴가 없고, 닫힌 편은 열 
 });
 
 test('판: 요괴가 몰려오고, 무공이 저절로 나가 처치하면 구슬이 떨어진다', () => {
-  const w = createWorld(5, 0, true);
+  const w = createWorld(5);
   const p = addPlayer(w, 'hero', 'archer');
   startStage(w, 1);
   let peak = 0;
@@ -136,7 +136,7 @@ test('판: 요괴가 몰려오고, 무공이 저절로 나가 처치하면 구�
 });
 
 test('레벨업: 선택지가 뜨면 세계가 멈추고, 고르면 적용되고 다시 흐른다', () => {
-  const w = createWorld(9, 0, true);
+  const w = createWorld(9);
   const p = addPlayer(w, 'hero', 'mystic');
   startStage(w, 1);
   step(w, DT);
@@ -170,7 +170,7 @@ test('레벨업: 선택지가 뜨면 세계가 멈추고, 고르면 적용되고
 
 test('결정성: 같은 시드 + 같은 조작이면 판의 결과가 완전히 같다', () => {
   const play = () => {
-    const w = createWorld(7, 0, true);
+    const w = createWorld(7);
     const a = addPlayer(w, 'a', 'blade');
     const b = addPlayer(w, 'b', 'mystic');
     startStage(w, 1);
@@ -187,7 +187,7 @@ test('결정성: 같은 시드 + 같은 조작이면 판의 결과가 완전히 
 });
 
 test('승리: 시간이 차면 우두머리가 나오고, 쓰러뜨리면 다음 편이 열리고 성장이 남는다', () => {
-  const w = createWorld(3, 0, true);
+  const w = createWorld(3);
   const p = addPlayer(w, 'hero', 'blade');
   startStage(w, 1);
   const run = w.run;
@@ -215,7 +215,7 @@ test('승리: 시간이 차면 우두머리가 나오고, 쓰러뜨리면 다음
 });
 
 test('패배: 모두 쓰러지면 판이 끝나고, 버틴 만큼만 받으며 다음 편은 열리지 않는다', () => {
-  const w = createWorld(4, 0, true);
+  const w = createWorld(4);
   const p = addPlayer(w, 'hero', 'archer');
   startStage(w, 1);
   for (let t = 0; t < 20 * 30; t++) {
@@ -235,7 +235,7 @@ test('패배: 모두 쓰러지면 판이 끝나고, 버틴 만큼만 받으며 �
 });
 
 test('포가 화로: 금화로 장비를 벼리고, 판 물건은 금화가 된다(마을에서만)', () => {
-  const w = createWorld(6, 0, true);
+  const w = createWorld(6);
   const p = addPlayer(w, 'hero', 'blade');
   assert.equal(forgeItem(w, p.id), false, '금화 없이 벼려짐');
   p.gold = forgeCost(0) + 3;
@@ -261,7 +261,7 @@ test('규격: 사가 모드의 조작 메시지를 걸러 받는다', () => {
 
 test('온라인 흐름: 봇이 1편을 넘기고, 다시 접속하면 키운 인물이 이어진다', () => {
   const store = memoryStore();
-  const server = new GameServer(1, 0, { saga: true, store });
+  const server = new GameServer(1, { store });
   const [a, b] = loopbackPair();
   server.accept(a);
   const c = new GameClient(b);
@@ -289,7 +289,7 @@ test('온라인 흐름: 봇이 1편을 넘기고, 다시 접속하면 키운 인
   c.close();
   assert.equal(server.playerCount, 0);
 
-  const again = new GameServer(2, 0, { saga: true, store });
+  const again = new GameServer(2, { store });
   const [a2, b2] = loopbackPair();
   again.accept(a2);
   const c2 = new GameClient(b2);
@@ -324,7 +324,7 @@ test('경지: 나무의 모든 마디는 아래 층에서 이어지고, 수련�
 });
 
 test('경지: 수련점, 앞 마디, 관문을 지켜야 익혀지고, 판 안에서는 익히지 못한다', () => {
-  const w = createWorld(21, 0, true);
+  const w = createWorld(21);
   const p = addPlayer(w, 'hero', 'blade');
   assert.equal(treePoints(p), 0);
   assert.equal(learnNode(w, p.id, 'gam'), false, '수련점 없이 익힘');
@@ -351,7 +351,7 @@ test('경지: 수련점, 앞 마디, 관문을 지켜야 익혀지고, 판 안�
 });
 
 test('경지: 익힌 것이 판에 그대로 나타난다', () => {
-  const w = createWorld(22, 0, true);
+  const w = createWorld(22);
   const plain = addPlayer(w, 'plain', 'archer');
   const grown = addPlayer(w, 'grown', 'archer');
   grown.tree = { gam: 3, b2: 2, b3: 1, b4: 2, c2: 3, c3: 1, c4: 1, s2: 1, s1: 1, seal: 1 };
@@ -391,16 +391,16 @@ test('경지: 익힌 것이 판에 그대로 나타난다', () => {
 });
 
 test('경지: 익힌 것은 저장되고, 번 것보다 많이 적힌 저장은 버린다', () => {
-  const w = createWorld(23, 0, true);
+  const w = createWorld(23);
   const p = addPlayer(w, 'hero', 'mystic');
   p.level = 5;
   learnNode(w, p.id, 'gam');
   learnNode(w, p.id, 'c2');
   const saved = exportProfile(p);
-  const again = addPlayer(createWorld(24, 0, true), 'hero', 'mystic', saved);
+  const again = addPlayer(createWorld(24), 'hero', 'mystic', saved);
   assert.deepEqual(again.tree, { gam: 1, c2: 1 });
-  const forged = addPlayer(createWorld(25, 0, true), 'cheat', 'mystic', { ...saved, tree: { gam: 3, a2: 3, a3: 3, bogus: 9 } });
+  const forged = addPlayer(createWorld(25), 'cheat', 'mystic', { ...saved, tree: { gam: 3, a2: 3, a3: 3, bogus: 9 } });
   assert.deepEqual(forged.tree, {});
-  const old = addPlayer(createWorld(26, 0, true), 'old', 'mystic', { ...saved, tree: undefined });
+  const old = addPlayer(createWorld(26), 'old', 'mystic', { ...saved, tree: undefined });
   assert.deepEqual(old.tree, {});
 });

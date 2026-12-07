@@ -1,7 +1,6 @@
 import { Rng } from '../shared/rng.ts';
-import { CLASSES, MONSTERS, RULES, SKILLS, guardianOf, rollItem, spawnTable } from '../data/content.ts';
-import type { ActionDef } from '../data/content.ts';
-import { buildFloorMap, findPath, isWall, lineOfSight, moveCircle, roomCenter } from './map.ts';
+import { CLASSES, MONSTERS, RULES, rollItem } from '../data/content.ts';
+import { VILLAGE_FLOOR, buildFloorMap, isWall, moveCircle } from './map.ts';
 import type { GameMap } from './map.ts';
 import type { ClassId, Drop, GameEvent, Input, Monster, Player, Profile, Projectile, Slot, StatKey, Vec } from './types.ts';
 import { STAGES, runMods, runNeed } from '../data/saga.ts';
@@ -10,13 +9,8 @@ import { abortRun, initRun, orbPositions, runKill, stepRun } from './run.ts';
 import type { Run } from './run.ts';
 
 export const PLAYER_R = 0.35;
-const RESPAWN = 5;
-const LEASH = 24;
-const SHARE_RANGE = 18;
 export const BAG_MAX = RULES.bag_max;
 export const PICK_TIMEOUT = RULES.pick_timeout;
-const PICKUP_RANGE = 0.9;
-const EXIT_RANGE = 2.5;
 
 export type World = {
   seed: number;
@@ -31,26 +25,22 @@ export type World = {
   drops: Map<number, Drop>;
   events: GameEvent[];
   stats: { kills: number; deaths: number };
-  saga: boolean;
   allStages: boolean;
   run: Run | undefined;
 };
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-const tier = (w: World) => Math.max(1, w.floor);
 export const expNeed = (level: number) => Math.floor(RULES.exp_need_base * Math.pow(level, RULES.exp_need_power));
 export const NO_INPUT: Input = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, skill: 0 };
 
-export function createWorld(seed: number, startFloor = 1, saga = false): World {
-  if (saga) startFloor = 0;
-  const w: World = {
-    saga,
+export function createWorld(seed: number): World {
+  return {
     allStages: false,
     run: undefined,
     seed,
-    floor: startFloor,
+    floor: VILLAGE_FLOOR,
     tick: 0,
-    map: buildFloorMap(seed, startFloor),
+    map: buildFloorMap(seed, VILLAGE_FLOOR),
     rng: new Rng(seed),
     nextId: 1,
     players: new Map(),
@@ -60,8 +50,6 @@ export function createWorld(seed: number, startFloor = 1, saga = false): World {
     events: [],
     stats: { kills: 0, deaths: 0 },
   };
-  populate(w);
-  return w;
 }
 
 export function loadFloor(w: World, floor: number): void {
@@ -70,21 +58,9 @@ export function loadFloor(w: World, floor: number): void {
   w.monsters.clear();
   w.projectiles.clear();
   w.drops.clear();
-  populate(w);
   let i = 0;
   for (const p of w.players.values()) placeAtSpawn(w, p, i++);
   w.events.push({ e: 'floor', floor });
-}
-
-export function recallToVillage(w: World): void {
-  if (w.floor === 0) return;
-  for (const p of w.players.values()) {
-    if (!p.alive) {
-      p.alive = true;
-      p.hp = Math.max(1, Math.ceil(p.maxHp / 2));
-    }
-  }
-  loadFloor(w, 0);
 }
 
 function placeAtSpawn(w: World, p: Player, index: number): void {
@@ -92,31 +68,13 @@ function placeAtSpawn(w: World, p: Player, index: number): void {
   p.pos = { x: w.map.spawn.x + Math.cos(a) * 1.2, y: w.map.spawn.y + Math.sin(a) * 1.2 };
 }
 
-function populate(w: World): void {
-  if (w.saga) return;
-  const table = spawnTable(w.floor);
-  w.map.rooms.forEach((room, i) => {
-    if (i === w.map.spawnRoom || room.safe) return;
-    if (i === w.map.exitRoom) spawnMonster(w, w.map.guardian ?? guardianOf(w.floor), roomCenter(room), true);
-    const count = 2 + Math.floor(w.floor / 2) + w.rng.int(0, 2);
-    for (let n = 0; n < count; n++) {
-      let pos = { x: room.x + 1 + w.rng.next() * (room.w - 2), y: room.y + 1 + w.rng.next() * (room.h - 2) };
-      for (let t = 0; t < 8 && isWall(w.map, Math.floor(pos.x), Math.floor(pos.y)); t++) {
-        pos = { x: room.x + 1 + w.rng.next() * (room.w - 2), y: room.y + 1 + w.rng.next() * (room.h - 2) };
-      }
-      if (isWall(w.map, Math.floor(pos.x), Math.floor(pos.y))) continue;
-      spawnMonster(w, w.rng.pick(table), pos, false);
-    }
-  });
-}
-
 export function spawnMonster(w: World, type: string, pos: Vec, guardian: boolean): Monster {
   const d = MONSTERS[type];
   const party = Math.max(1, w.players.size);
-  const st = w.run ? STAGES[w.run.stage] : undefined;
-  const hp = st && w.run
-    ? Math.round(d.hp * st.hp * (1 + RULES.time_hp_ramp * Math.min(1, w.run.time / st.duration)) * (1 + RULES.party_hp * (party - 1)))
-    : Math.round(d.hp * (1 + 0.15 * (tier(w) - 1)) * (1 + 0.5 * (party - 1)));
+  const stage = w.run?.stage ?? 1;
+  const st = STAGES[stage];
+  const time = w.run?.time ?? 0;
+  const hp = Math.round(d.hp * st.hp * (1 + RULES.time_hp_ramp * Math.min(1, time / st.duration)) * (1 + RULES.party_hp * (party - 1)));
   const m: Monster = {
     id: w.nextId++,
     type,
@@ -124,9 +82,9 @@ export function spawnMonster(w: World, type: string, pos: Vec, guardian: boolean
     home: { ...pos },
     hp,
     maxHp: hp,
-    atk: st ? d.atk * st.atk : d.atk * (1 + 0.12 * (tier(w) - 1)),
-    def: st ? d.def * (1 + 0.5 * (w.run!.stage - 1)) : d.def + (tier(w) - 1) * 0.5,
-    state: st ? 'chase' : 'idle',
+    atk: d.atk * st.atk,
+    def: d.def * (1 + 0.5 * (stage - 1)),
+    state: 'chase',
     target: 0,
     timer: 0,
     cd: 0,
@@ -320,20 +278,10 @@ export function gainExp(w: World, p: Player, amount: number): void {
   }
 }
 
-function stepPlayer(w: World, p: Player, dt: number): void {
-  if (!p.alive) {
-    p.respawn -= dt;
-    if (p.respawn <= 0) {
-      p.alive = true;
-      p.hp = Math.round(p.maxHp * 0.5);
-      p.mp = Math.round(p.maxMp * 0.5);
-      placeAtSpawn(w, p, p.id);
-    }
-    return;
-  }
-  for (let i = 0; i < p.cd.length; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
-  p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * dt);
-  p.mp = Math.min(p.maxMp, p.mp + (1 + p.base.mind * 0.08) * dt);
+function walkInVillage(w: World, p: Player, dt: number): void {
+  p.alive = true;
+  p.hp = p.maxHp;
+  p.mp = p.maxMp;
 
   const inp = p.input;
   const ml = Math.hypot(inp.mx, inp.my);
@@ -341,72 +289,7 @@ function stepPlayer(w: World, p: Player, dt: number): void {
     const k = (p.speed * dt) / Math.max(1, ml);
     moveCircle(w.map, p.pos, inp.mx * k, inp.my * k, PLAYER_R);
   }
-  const al = Math.hypot(inp.ax, inp.ay);
-  if (al > 0.01) p.facing = { x: inp.ax / al, y: inp.ay / al };
-
-  if (!(inp.skill > 0 && tryAction(w, p, inp.skill)) && inp.attack) tryAction(w, p, 0);
-}
-
-function tryAction(w: World, p: Player, slot: number): boolean {
-  const c = CLASSES[p.cls];
-  const def: ActionDef | undefined = slot === 0 ? c.attack : SKILLS[c.skills[slot - 1]];
-  if (!def || p.cd[slot] > 0 || p.mp < def.mp) return false;
-  p.cd[slot] = def.cooldown;
-  p.mp -= def.mp;
-  const dir = p.facing;
-
-  if (slot === 0 && p.cls === 'blade') w.events.push({ e: 'swing', id: p.id, dx: dir.x, dy: dir.y });
-
-  if (def.kind === 'arc') {
-    const cosHalf = Math.cos((((def.arcDeg ?? 90) / 2) * Math.PI) / 180);
-    for (const m of [...w.monsters.values()]) {
-      const dx = m.pos.x - p.pos.x;
-      const dy = m.pos.y - p.pos.y;
-      const d = Math.hypot(dx, dy);
-      if (d > def.range + MONSTERS[m.type].radius) continue;
-      if (d > 0.001 && (dx * dir.x + dy * dir.y) / d < cosHalf) continue;
-      if (!lineOfSight(w.map, p.pos, m.pos)) continue;
-      hitMonster(w, m, p.atk, def.mult, p.crit, p.id);
-    }
-  } else if (def.kind === 'projectile') {
-    const n = def.count ?? 1;
-    const spread = ((def.spreadDeg ?? 0) * Math.PI) / 180;
-    const base = Math.atan2(dir.y, dir.x);
-    const speed = def.speed ?? 12;
-    for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * spread;
-      spawnProjectile(w, {
-        owner: p.id,
-        team: 0,
-        pos: { ...p.pos },
-        vel: { x: Math.cos(a) * speed, y: Math.sin(a) * speed },
-        ttl: def.range / speed,
-        atk: p.atk,
-        mult: def.mult,
-        crit: p.crit,
-        pierce: def.pierce ?? 0,
-        explode: def.explode ?? 0,
-      });
-    }
-  } else if (def.kind === 'heal') {
-    const amount = Math.round(p.atk * def.mult);
-    for (const o of w.players.values()) {
-      if (!o.alive || dist(o.pos, p.pos) > def.range) continue;
-      o.hp = Math.min(o.maxHp, o.hp + amount);
-      w.events.push({ e: 'heal', target: o.id, amount });
-    }
-  } else {
-    const hit = new Set<number>();
-    for (let moved = 0; moved < def.range; moved += 0.2) {
-      if (!moveCircle(w.map, p.pos, dir.x * 0.2, dir.y * 0.2, PLAYER_R)) break;
-      for (const m of [...w.monsters.values()]) {
-        if (hit.has(m.id) || dist(m.pos, p.pos) > 1.1 + MONSTERS[m.type].radius) continue;
-        hit.add(m.id);
-        hitMonster(w, m, p.atk, def.mult, p.crit, p.id);
-      }
-    }
-  }
-  return true;
+  if (ml > 0.01) p.facing = { x: inp.mx / ml, y: inp.my / ml };
 }
 
 function rollDamage(w: World, atk: number, mult: number, def: number, crit: boolean): number {
@@ -448,7 +331,7 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
   if (p.hp <= 0) {
     p.hp = 0;
     p.alive = false;
-    p.respawn = p.run ? RULES.run_respawn : RESPAWN;
+    p.respawn = RULES.run_respawn;
     w.stats.deaths++;
     w.events.push({ e: 'die', id: p.id });
   }
@@ -458,141 +341,7 @@ function killMonster(w: World, m: Monster): void {
   w.monsters.delete(m.id);
   w.stats.kills++;
   w.events.push({ e: 'die', id: m.id });
-  if (w.run) return runKill(w, m);
-  const d = MONSTERS[m.type];
-  const exp = Math.round(d.exp * (1 + 0.1 * (tier(w) - 1)));
-  for (const p of w.players.values()) if (p.alive && dist(p.pos, m.pos) <= SHARE_RANGE) gainExp(w, p, exp);
-
-  const drop = (kind: Drop['kind'], amount: number, extra?: Partial<Drop>) => {
-    const pos = { x: m.pos.x + (w.rng.next() - 0.5) * 0.8, y: m.pos.y + (w.rng.next() - 0.5) * 0.8 };
-    if (isWall(w.map, Math.floor(pos.x), Math.floor(pos.y))) {
-      pos.x = m.pos.x;
-      pos.y = m.pos.y;
-    }
-    const id = w.nextId++;
-    w.drops.set(id, { id, pos, kind, amount, ...extra });
-  };
-  if (w.rng.chance(0.6)) drop('gold', w.rng.int(3, 8) * tier(w));
-  if (w.rng.chance(0.15)) drop('potion', 1);
-  if (m.guardian || w.rng.chance(0.12)) drop('item', 1, { item: rollItem(w.rng, w.nextId++, tier(w), m.guardian ? 1 : 0) });
-}
-
-function nearestPlayer(w: World, from: Vec, range: number, needSight: boolean): Player | undefined {
-  let best: Player | undefined;
-  let bestD = range;
-  for (const p of w.players.values()) {
-    if (!p.alive) continue;
-    const d = dist(p.pos, from);
-    if (d <= bestD && (!needSight || lineOfSight(w.map, from, p.pos))) {
-      best = p;
-      bestD = d;
-    }
-  }
-  return best;
-}
-
-function steer(w: World, m: Monster, goal: Vec, speed: number, dt: number): void {
-  const radius = MONSTERS[m.type].radius;
-  let tx = goal.x;
-  let ty = goal.y;
-  if (lineOfSight(w.map, m.pos, goal)) {
-    m.path.length = 0;
-  } else {
-    m.repath -= dt;
-    if (m.repath <= 0 || m.path.length === 0) {
-      m.path = findPath(w.map, m.pos, goal);
-      m.repath = 0.5;
-    }
-    while (m.path.length && dist(m.pos, m.path[0]) < 0.3) m.path.shift();
-    if (!m.path.length) return;
-    tx = m.path[0].x;
-    ty = m.path[0].y;
-  }
-  let dx = tx - m.pos.x;
-  let dy = ty - m.pos.y;
-  const d = Math.hypot(dx, dy);
-  if (d < 0.01) return;
-  dx /= d;
-  dy /= d;
-  for (const o of w.monsters.values()) {
-    if (o === m) continue;
-    const ox = m.pos.x - o.pos.x;
-    const oy = m.pos.y - o.pos.y;
-    const od = Math.hypot(ox, oy);
-    if (od > 0.001 && od < radius + MONSTERS[o.type].radius) {
-      dx += (ox / od) * 0.8;
-      dy += (oy / od) * 0.8;
-    }
-  }
-  const stepLen = Math.min(d, speed * dt);
-  moveCircle(w.map, m.pos, dx * stepLen, dy * stepLen, Math.min(radius, 0.45));
-}
-
-function stepMonster(w: World, m: Monster, dt: number): void {
-  const d = MONSTERS[m.type];
-  m.cd = Math.max(0, m.cd - dt);
-  let target = w.players.get(m.target);
-  if (target && !target.alive) target = undefined;
-
-  if (m.state === 'idle') {
-    if ((w.tick + m.id) % 4 !== 0) return;
-    const p = nearestPlayer(w, m.pos, d.aggro, true);
-    if (p) {
-      m.state = 'chase';
-      m.target = p.id;
-    }
-  } else if (m.state === 'chase') {
-    if (!target) {
-      target = nearestPlayer(w, m.pos, d.aggro * 1.5, false);
-      if (!target) {
-        m.state = 'return';
-        return;
-      }
-      m.target = target.id;
-    }
-    const td = dist(m.pos, target.pos);
-    if (dist(m.pos, m.home) > LEASH && td > d.aggro) {
-      m.state = 'return';
-      return;
-    }
-    const reach = d.range + d.radius;
-    const sight = lineOfSight(w.map, m.pos, target.pos);
-    if (td <= reach && sight && m.cd <= 0) {
-      m.state = 'windup';
-      m.timer = d.windup;
-    } else if (td > reach * 0.8 || !sight) {
-      steer(w, m, target.pos, d.speed, dt);
-    }
-  } else if (m.state === 'windup') {
-    m.timer -= dt;
-    if (m.timer > 0) return;
-    m.cd = d.cooldown;
-    m.state = 'chase';
-    if (!target) return;
-    const dx = target.pos.x - m.pos.x;
-    const dy = target.pos.y - m.pos.y;
-    const td = Math.hypot(dx, dy) || 1;
-    if (d.shot) {
-      spawnProjectile(w, {
-        owner: m.id,
-        team: 1,
-        pos: { ...m.pos },
-        vel: { x: (dx / td) * d.shot, y: (dy / td) * d.shot },
-        ttl: (d.range + 3) / d.shot,
-        atk: m.atk,
-        mult: 1,
-        crit: 0,
-        pierce: 0,
-        explode: 0,
-      });
-    } else if (td <= d.range + d.radius + 0.5) {
-      hitPlayer(w, target, m.atk, 1);
-    }
-  } else {
-    steer(w, m, m.home, d.speed * 1.5, dt);
-    m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.2 * dt);
-    if (dist(m.pos, m.home) < 0.6) m.state = 'idle';
-  }
+  runKill(w, m);
 }
 
 export function spawnProjectile(w: World, init: Omit<Projectile, 'id' | 'hit' | 'look'> & { look?: string }): void {
@@ -637,47 +386,10 @@ export function stepProjectile(w: World, pr: Projectile, dt: number): void {
   if (pr.ttl <= 0) end(true);
 }
 
-function stepDrops(w: World): void {
-  for (const dr of w.drops.values()) {
-    for (const p of w.players.values()) {
-      if (!p.alive || dist(p.pos, dr.pos) > PICKUP_RANGE) continue;
-      if (dr.kind === 'gold') p.gold += dr.amount;
-      else if (dr.kind === 'potion') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
-      else if (dr.item) {
-        if (p.bag.length >= BAG_MAX) continue;
-        p.bag.push(dr.item);
-        w.events.push({ e: 'loot', id: p.id, name: dr.item.name });
-      }
-      w.drops.delete(dr.id);
-      break;
-    }
-  }
-}
-
-export function exitOpen(w: World): boolean {
-  for (const m of w.monsters.values()) if (m.guardian) return false;
-  return true;
-}
-
-function checkExit(w: World): void {
-  if (w.saga || !exitOpen(w)) return;
-  let alive = 0;
-  for (const p of w.players.values()) {
-    if (!p.alive) continue;
-    alive++;
-    if (dist(p.pos, w.map.exit) > EXIT_RANGE) return;
-  }
-  if (alive > 0) loadFloor(w, w.floor + 1);
-}
-
 export function step(w: World, dt: number): void {
   w.tick++;
   if (w.run) return stepRun(w, dt);
-  for (const p of w.players.values()) stepPlayer(w, p, dt);
-  for (const m of w.monsters.values()) stepMonster(w, m, dt);
-  for (const pr of w.projectiles.values()) stepProjectile(w, pr, dt);
-  stepDrops(w);
-  checkExit(w);
+  for (const p of w.players.values()) walkInVillage(w, p, dt);
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -686,8 +398,6 @@ export function snapshot(w: World) {
   return {
     tick: w.tick,
     floor: w.floor,
-    open: exitOpen(w),
-    saga: w.saga,
     run: w.run
       ? {
           stage: w.run.stage,

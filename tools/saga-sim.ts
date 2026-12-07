@@ -20,7 +20,7 @@ if (!['blade', 'archer', 'mystic'].includes(first) || ![seed, count, runs].every
 }
 const order: ClassId[] = [first, ...(['blade', 'archer', 'mystic'] as ClassId[]).filter((c) => c !== first)];
 
-const server = new GameServer(seed, 0, { saga: true, store: memoryStore() });
+const server = new GameServer(seed, { store: memoryStore() });
 let result: Extract<GameEvent, { e: 'result' }> | undefined;
 const bots = Array.from({ length: count }, (_, i) => {
   const [a, b] = loopbackPair();

@@ -3,7 +3,7 @@ import { TREE } from '../data/tree.ts';
 import type { PrivateView, Snapshot } from '../sim/world.ts';
 import type { ClassId, GameEvent, Input, StatKey } from '../sim/types.ts';
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const TICK_RATE = 20;
 export const DT = 1 / TICK_RATE;
 export const MAX_PLAYERS = 4;
@@ -13,7 +13,6 @@ export type ClientMsg =
   | ({ t: 'input'; seq: number } & Input)
   | { t: 'equip'; item: number }
   | { t: 'stat'; key: StatKey }
-  | { t: 'recall' }
   | { t: 'start'; stage: number }
   | { t: 'pick'; i: number }
   | { t: 'reroll' }
@@ -56,8 +55,6 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return num(m.item) ? { t: 'equip', item: m.item } : null;
     case 'stat':
       return typeof m.key === 'string' && STAT_KEYS.includes(m.key) ? { t: 'stat', key: m.key as StatKey } : null;
-    case 'recall':
-      return { t: 'recall' };
     case 'start':
       return num(m.stage) ? { t: 'start', stage: Math.floor(m.stage) } : null;
     case 'pick':

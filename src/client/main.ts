@@ -1,14 +1,13 @@
-import { CLASSES, MONSTERS, RARITIES, RULES, SKILLS, itemScore } from '../data/content.ts';
+import { CLASSES, MONSTERS, RARITIES, RULES, itemScore } from '../data/content.ts';
 import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, STAGE_FLOOR, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
 import { createVfx } from './vfx.ts';
-import type { ActionDef } from '../data/content.ts';
 import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
 import type { Conn } from '../net/transport.ts';
-import { VILLAGE_FLOOR, isWall, zoneAt } from '../sim/map.ts';
+import { isWall, zoneAt } from '../sim/map.ts';
 import { buildMonumentalDungeonFloor, drawMonumentalDungeonWall, dungeonTerrainReady, MONUMENTAL_WALL_HEIGHT } from './dungeon-terrain.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
@@ -54,7 +53,6 @@ const faceDir = new Map<number, number>();
 let cam = { x: 0, y: 0 };
 let banner = { text: '', born: -1e9 };
 let toast = { text: '', born: -1e9 };
-let lastCd = [0, 0, 0];
 let bagOpen = false;
 let bagKey = '';
 preloadIcons('skill', [...Object.keys(WEAPONS), ...Object.keys(PASSIVES)]);
@@ -171,8 +169,6 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
       banner = { text: ev.name, born: now };
     } else if (ev.e === 'result') {
       if (ev.id === client?.id) showResult(ev);
-    } else if (!snap.saga) {
-      banner = { text: `지하 ${ev.floor}층`, born: now };
     }
   }
   if (floaters.length > MAX_FLOATERS) floaters.splice(0, floaters.length - MAX_FLOATERS);
@@ -181,22 +177,6 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   for (const [id, p] of pos) lastPos.set(id, p);
   if (lastPos.size > 2000) lastPos.clear();
 
-  const you = client?.you;
-  const me = snap.players.find((p) => p.id === client?.id);
-  if (you && me && !snap.run) {
-    const c = CLASSES[me.cls];
-    const defs: ActionDef[] = [c.attack, SKILLS[c.skills[0]], SKILLS[c.skills[1]]];
-    you.cd.forEach((cd, i) => {
-      if (cd > lastCd[i] + 0.1) {
-        const d = defs[i];
-        const color = CLASS_COLOR[me.cls];
-        if (me.cls === 'blade' && i === 0) return;
-        if (d.kind === 'arc') effects.push({ kind: 'arc', x: me.x, y: me.y, r: d.range, color, born: now, life: 160, dir: Math.atan2(me.fy, me.fx), half: (((d.arcDeg ?? 90) / 2) * Math.PI) / 180 });
-        else if (d.kind === 'heal') effects.push({ kind: 'ring', x: me.x, y: me.y, r: d.range, color: '#7dffa0', born: now, life: 500 });
-      }
-    });
-    lastCd = [...you.cd];
-  }
   if (bagOpen) renderBag();
   renderHub(snap);
   renderLevelUp();
@@ -213,7 +193,7 @@ function node(tag: string, text: string, cls: string, parent: HTMLElement): HTML
 
 function renderHub(snap: Snapshot): void {
   const you = client?.you;
-  const show = snap.saga && !snap.run && !!you;
+  const show = !snap.run && !!you;
   hubBox.style.display = show ? 'block' : 'none';
   if (!show || !you) return;
   const unlocked = Math.min(STAGE_COUNT, Math.max(...snap.players.map((p) => p.cleared)) + 1);
@@ -320,12 +300,7 @@ addEventListener('keydown', (e) => {
     bagKey = '';
     if (bagOpen) renderBag();
   }
-  const saga = curr?.snap.saga ?? false;
-  if (e.code === 'KeyH' && !e.repeat && client.floor > 0 && !saga) {
-    client.recall();
-    toast = { text: '마을로 귀환합니다', born: performance.now() };
-  }
-  if (saga && !e.repeat) {
+  if (!e.repeat) {
     const now = performance.now();
     if (e.code === 'Digit1' || e.code === 'Numpad1') pick(0);
     if (e.code === 'Digit2' || e.code === 'Numpad2') pick(1);
@@ -365,7 +340,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 setInterval(() => {
   if (!client || !curr) return;
   if (demo) {
-    if (curr.snap.saga && !curr.snap.run && curr.snap.tick % 40 === 0) client.start(Number(new URLSearchParams(location.search).get('stage')) || Math.min(STAGE_COUNT, (client.you?.cleared ?? 0) + 1));
+    if (!curr.snap.run && curr.snap.tick % 40 === 0) client.start(Number(new URLSearchParams(location.search).get('stage')) || Math.min(STAGE_COUNT, (client.you?.cleared ?? 0) + 1));
     return client.sendInput(botThink(client));
   }
   const kx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -390,7 +365,6 @@ function renderBag(): void {
   const you = client?.you;
   if (!you) return;
   const key = JSON.stringify([you.base, you.statPoints, you.equip, you.bag, you.atk, you.def, you.gold]);
-  const saga = curr?.snap.saga ?? false;
   if (key === bagKey) return;
   bagKey = key;
   bagBox.textContent = '';
@@ -427,7 +401,7 @@ function renderBag(): void {
     const btn = add('button', `${better ? '▲ ' : ''}[${SLOT_NAME[it.slot]}] ${it.name} · ${describe(it)}`, 'item');
     btn.style.color = RARITY_COLOR[it.rarity];
     btn.addEventListener('click', () => client?.equip(it.id));
-    if (saga) {
+    {
       btn.title = `오른쪽 누름: 금화 ${sellPrice(it)} 에 판다`;
       btn.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -435,7 +409,7 @@ function renderBag(): void {
       });
     }
   }
-  if (saga && you.bag.length) add('div', '왼쪽 누름 착용 · 오른쪽 누름 판매', 'dim');
+  if (you.bag.length) add('div', '왼쪽 누름 착용 · 오른쪽 누름 판매', 'dim');
 }
 
 function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
@@ -502,7 +476,7 @@ function frame(now: number): void {
     faceDir.clear();
     miniCanvas = buildMiniCanvas(map);
   }
-  const monumentalStage = !map.props && (snap.floor === 1 || snap.floor === STAGE_FLOOR + 7);
+  const monumentalStage = !map.props && (snap.floor === STAGE_FLOOR + 7);
   if (monumentalStage && !monumentalFloor && dungeonTerrainReady()) {
     floor = buildMonumentalDungeonFloor(map);
     monumentalFloor = true;
@@ -518,13 +492,6 @@ function frame(now: number): void {
   const shake = vfx.offset(now);
   const sx = (x: number, y: number) => Math.round(isoX(x - cam.x, y - cam.y) + W / 2) + shake.x;
   const sy = (x: number, y: number) => Math.round(isoY(x - cam.x, y - cam.y) + H / 2) + shake.y;
-  const onGround = (wx: number, wy: number, draw: () => void) => {
-    ctx.save();
-    ctx.translate(sx(wx, wy), sy(wx, wy));
-    ctx.transform(ISO_W / 2, ISO_H / 2, -ISO_W / 2, ISO_H / 2, 0, 0);
-    draw();
-    ctx.restore();
-  };
   const groundPath = (wx: number, wy: number, build: () => void) => {
     ctx.save();
     ctx.translate(sx(wx, wy), sy(wx, wy));
@@ -540,24 +507,6 @@ function frame(now: number): void {
   const env = map.props ? envSprites(ctx, map, sx, sy, W, H, me ? { x: W / 2, y: H / 2, depth: cam.x + cam.y } : undefined) : undefined;
   if (env) for (const u of env.under) u.draw();
 
-  if (!snap.saga) {
-    const pulse = 0.5 + 0.5 * Math.sin(now / 300);
-    const col = snap.open ? '120,230,255' : '255,80,80';
-    onGround(map.exit.x, map.exit.y, () => {
-      const grad = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1.6);
-      grad.addColorStop(0, `rgba(${col},${0.55 + pulse * 0.25})`);
-      grad.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    groundPath(map.exit.x, map.exit.y, () => ctx.arc(0, 0, 0.7 + pulse * 0.1, 0, Math.PI * 2));
-    ctx.strokeStyle = `rgba(${col},0.9)`;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    text(snap.open ? (snap.floor === VILLAGE_FLOOR ? '지하 입구' : '출구') : '봉인됨', sx(map.exit.x, map.exit.y), sy(map.exit.x, map.exit.y) + 5, 14, '#ffffff', 'center');
-  }
 
   for (const m of snap.monsters) {
     if (m.state !== 'windup') continue;
@@ -769,10 +718,10 @@ function frame(now: number): void {
     ctx.globalAlpha = 1;
   }
 
-  drawHud(now, snap, map, W, H);
+  drawHud(now, snap, W, H);
 }
 
-function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number): void {
+function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
   const c = client;
   const you = c?.you;
   const me = snap.players.find((p) => p.id === c?.id);
@@ -789,44 +738,7 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
   text(`금화 ${you.gold}`, bx, by + 70, 13, '#ffd84a');
   if (you.statPoints > 0) text(`능력치 점수 ${you.statPoints} (I 키)`, bx + 90, by + 70, 13, '#7dffa0');
 
-  if (snap.saga) drawSagaHud(now, snap, W, H);
-  const cls = CLASSES[me.cls];
-  const defs = [cls.attack, SKILLS[cls.skills[0]], SKILLS[cls.skills[1]]];
-  const labels = ['좌클릭', 'Q / 우클릭', 'E / Space'];
-  const size = 62;
-  const gap = 10;
-  const x0 = W / 2 - (size * 3 + gap * 2) / 2;
-  defs.forEach((d, i) => {
-    if (snap.saga) return;
-    const x = x0 + i * (size + gap);
-    const y = H - size - 34;
-    const lack = me.mp < d.mp;
-    ctx.fillStyle = 'rgba(16,13,23,0.9)';
-    ctx.fillRect(x, y, size, size);
-    ctx.strokeStyle = lack ? '#5a3040' : CLASS_COLOR[me.cls];
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, size, size);
-    text(d.name, x + size / 2, y + 28, 14, lack ? '#77708a' : '#ffffff', 'center');
-    if (d.mp > 0) text(`영력 ${d.mp}`, x + size / 2, y + 48, 11, lack ? '#ff7a7a' : '#8fb8ff', 'center');
-    const cd = you.cd[i];
-    if (cd > 0.05 && d.cooldown >= 1) {
-      ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(x, y + size * (1 - cd / d.cooldown), size, size * (cd / d.cooldown));
-      text(cd.toFixed(1), x + size / 2, y + size / 2 + 8, 20, '#ffffff', 'center');
-    }
-    text(labels[i], x + size / 2, y + size + 16, 11, '#9a90ad', 'center');
-  });
-
-  if (snap.saga) {
-  } else if (snap.floor === VILLAGE_FLOOR) {
-    const zone = zoneAt(map, me.x, me.y);
-    text(`${map.name ?? '지상'}${zone && zone !== map.name ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
-    text(snap.open ? '지하 입구가 열렸다 — 창성 폐허 제단으로 모이자' : '동쪽 창성 폐허의 두억시니를 쓰러뜨려 지하 입구의 봉인을 풀자', W / 2, 52, 13, snap.open ? '#8fe9ff' : '#cfc8dd', 'center');
-  } else {
-    text(`지하 ${snap.floor}층`, W / 2, 30, 18, '#f0d48a', 'center');
-    text(snap.open ? '출구가 열렸다 — 전원 출구로 모이자' : '수문장을 쓰러뜨려 출구의 봉인을 풀자', W / 2, 52, 13, snap.open ? '#8fe9ff' : '#cfc8dd', 'center');
-    text('H : 마을로 귀환 (일행 전체)', W / 2, 72, 12, '#9a90ad', 'center');
-  }
+  drawSagaHud(now, snap, W, H);
 
   snap.players.forEach((p, i) => {
     const y = 26 + i * 34;
@@ -845,29 +757,11 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
       ctx.fillStyle = color;
       ctx.fillRect(mx + x * miniScale - r, my + y * miniScale - r, r * 2, r * 2);
     };
-    dot(map.exit.x, map.exit.y, snap.open ? '#78e6ff' : '#ff5050', 3);
     for (const m of snap.monsters) dot(m.x, m.y, '#c05050', 1);
     for (const p of snap.players) dot(p.x, p.y, p.id === c.id ? '#ffffff' : CLASS_COLOR[p.cls], 2);
   }
 
-  if (snap.open && !snap.saga) {
-    const dx = map.exit.x - cam.x;
-    const dy = map.exit.y - cam.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 6) {
-      const ang = Math.atan2(isoY(dx, dy), isoX(dx, dy));
-      ctx.save();
-      ctx.translate(W / 2 + Math.cos(ang) * 110, H / 2 + Math.sin(ang) * 110);
-      ctx.rotate(ang);
-      ctx.fillStyle = '#8fe9ff';
-      ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(-8, -9);
-      ctx.lineTo(-8, 9);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
+
 
   const tb = (now - banner.born) / 2200;
   if (tb < 1) {
@@ -891,7 +785,8 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const run = snap.run;
   const mine = you.run;
   if (!run || !mine) {
-    text('서관진 · 거점', W / 2, 30, 18, '#f0d48a', 'center');
+    const zone = curr?.snap && client?.map ? zoneAt(client.map, me.x, me.y) : undefined;
+    text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
     text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#cfc8dd', 'center');
     if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 74, 13, '#7fe9ff', 'center');
     return;

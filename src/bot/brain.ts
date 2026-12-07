@@ -2,13 +2,11 @@ import { CLASSES, MONSTERS, itemScore } from '../data/content.ts';
 import { WEAPONS } from '../data/saga.ts';
 import { learnBlock } from '../data/tree.ts';
 import type { GameClient } from '../net/client.ts';
-import { findPath, lineOfSight } from '../sim/map.ts';
-import type { Input, Vec } from '../sim/types.ts';
+import type { Input } from '../sim/types.ts';
 import { BAG_MAX } from '../sim/world.ts';
 
 const TREE_ORDER = ['gam', 'c2', 'b2', 'a2', 'c3', 'b3', 'a3', 'c4', 's2', 'a4', 's1', 'seal', 'b4', 'd2', 'd3', 'd4'];
 const IDLE: Input = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, skill: 0 };
-const memory = new WeakMap<GameClient, { target: number }>();
 const picked = new WeakMap<GameClient, string>();
 
 function runThink(c: GameClient, me: { x: number; y: number; hp: number; maxHp: number; cls: string }): Input {
@@ -89,92 +87,11 @@ export function botThink(c: GameClient): Input {
   }
 
   if (s.run) return runThink(c, me);
-  if (s.saga) {
-    if (you.points > 0) {
-      const next = TREE_ORDER.find((id) => learnBlock(id, you.tree, you.points, you.cleared, false) === '');
-      if (next) c.learn(next);
-    }
-    if (you.gold >= you.forge && you.bag.length < BAG_MAX - 2) c.forge();
-    else if (you.bag.length >= BAG_MAX - 2) c.sell(you.bag[0].id);
-    return IDLE;
+  if (you.points > 0) {
+    const next = TREE_ORDER.find((id) => learnBlock(id, you.tree, you.points, you.cleared, false) === '');
+    if (next) c.learn(next);
   }
-
-  const ranged = me.cls !== 'blade';
-  const toward = (wp: Vec): Input => {
-    const d = Math.hypot(wp.x - me.x, wp.y - me.y) || 1;
-    const dx = (wp.x - me.x) / d;
-    const dy = (wp.y - me.y) / d;
-    return { mx: dx, my: dy, ax: dx, ay: dy, attack: false, skill: 0 };
-  };
-  const firstStep = (path: Vec[]) => path.find((p) => Math.hypot(p.x - me.x, p.y - me.y) > 0.35);
-
-  const mem = memory.get(c) ?? { target: 0 };
-  memory.set(c, mem);
-  const all = s.monsters.map((m) => ({ m, d: Math.hypot(m.x - me.x, m.y - me.y) }));
-  const nearby = all
-    .filter((e) => e.d < 12)
-    .sort((a, b) => a.d - b.d || a.m.id - b.m.id)
-    .slice(0, 3);
-  let target: Vec | undefined;
-  let best = 0;
-  const visible = nearby.find((e) => lineOfSight(map, me, e.m));
-  if (visible) {
-    mem.target = visible.m.id;
-    target = visible.m;
-    best = visible.d;
-  } else {
-    const chase = (goal: Vec, limit: number) => {
-      const path = findPath(map, me, goal);
-      return path.length > 0 && path.length <= limit ? firstStep(path) : undefined;
-    };
-    const committed = all.find((e) => e.m.id === mem.target);
-    let wp = committed && chase(committed.m, 40);
-    if (!wp) {
-      mem.target = 0;
-      for (const e of nearby) {
-        wp = chase(e.m, 16);
-        if (wp) {
-          mem.target = e.m.id;
-          break;
-        }
-      }
-    }
-    if (wp) return toward(wp);
-  }
-
-  if (target) {
-    const d = best || 1;
-    const ax = (target.x - me.x) / d;
-    const ay = (target.y - me.y) / d;
-    let mx = 0;
-    let my = 0;
-    if (d > (ranged ? 6 : 1.2)) {
-      mx = ax;
-      my = ay;
-    } else if (ranged && d < 3) {
-      mx = -ax;
-      my = -ay;
-    }
-    let skill = 0;
-    if (me.cls === 'mystic' && me.hp < me.maxHp * 0.5 && you.cd[2] <= 0) skill = 2;
-    else if (you.cd[1] <= 0 && d <= (ranged ? 8 : 2)) skill = 1;
-    else if (me.cls === 'blade' && you.cd[2] <= 0 && d > 2.5 && d < 5) skill = 2;
-    return { mx, my, ax, ay, attack: d <= (ranged ? 8.5 : 1.8), skill };
-  }
-
-  let drop: Vec | undefined;
-  let near = 8;
-  const bagFull = you.bag.length >= BAG_MAX;
-  for (const dr of s.drops) {
-    if (bagFull && dr.kind === 'item') continue;
-    const d = Math.hypot(dr.x - me.x, dr.y - me.y);
-    if (d < near) {
-      near = d;
-      drop = dr;
-    }
-  }
-  let path = drop ? findPath(map, me, drop) : [];
-  if (path.length === 0 || path.length > 12) path = findPath(map, me, map.exit);
-  const wp = firstStep(path);
-  return wp ? toward(wp) : IDLE;
+  if (you.gold >= you.forge && you.bag.length < BAG_MAX - 2) c.forge();
+  else if (you.bag.length >= BAG_MAX - 2) c.sell(you.bag[0].id);
+  return IDLE;
 }

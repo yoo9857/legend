@@ -92,10 +92,6 @@ export class GameClient {
     this.send({ t: 'leave' });
   }
 
-  recall(): void {
-    this.send({ t: 'recall' });
-  }
-
   close(): void {
     this.conn.close();
   }

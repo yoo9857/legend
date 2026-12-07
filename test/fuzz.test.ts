@@ -89,7 +89,7 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
   let inRun = 0;
   for (let seed = 1; seed <= 14; seed++) {
     const rng = new Rng(seed * 7919);
-    const server = new GameServer(seed, 0, { saga: true, store: memoryStore() });
+    const server = new GameServer(seed, { store: memoryStore() });
     const conns: Conn[] = [];
     const count = rng.int(1, 4);
     for (let i = 0; i < count; i++) {
@@ -126,7 +126,7 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
 test('퍼징: 같은 시드의 마구잡이 판은 두 번 돌려도 같은 결과다', () => {
   const play = (seed: number) => {
     const rng = new Rng(seed);
-    const server = new GameServer(seed, 0, { saga: true });
+    const server = new GameServer(seed);
     const [a, b] = loopbackPair();
     server.accept(a);
     b.onMessage(() => {});

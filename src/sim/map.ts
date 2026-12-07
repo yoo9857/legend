@@ -27,9 +27,15 @@ export type GameMap = {
 export const VILLAGE_FLOOR = 0;
 
 export function buildFloorMap(seed: number, floor: number): GameMap {
-  if (floor > STAGE_FLOOR) return buildArenaMap(floorSeed(seed, floor), STAGES[floor - STAGE_FLOOR]?.tint);
-  return floor === VILLAGE_FLOOR ? buildVillageMap() : generateMap(floorSeed(seed, floor));
+  return floor === VILLAGE_FLOOR ? buildVillageMap() : buildArenaMap(floorSeed(seed, floor), STAGES[floor - STAGE_FLOOR]?.tint);
 }
+
+export function floorSeed(seed: number, floor: number): number {
+  return (seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0;
+}
+
+export const roomCenter = (r: Room): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
 
 export const ARENA_SIZE = 64;
 
@@ -53,116 +59,6 @@ export function buildArenaMap(seed: number, tint?: string): GameMap {
 
 export function zoneAt(map: GameMap, x: number, y: number): string | undefined {
   return map.zones?.find((z) => x >= z.x0 && x < z.x1 && y >= z.y0 && y < z.y1)?.name;
-}
-
-export const MAP_W = 64;
-export const MAP_H = 48;
-
-export function floorSeed(seed: number, floor: number): number {
-  return (seed ^ Math.imul(floor, 0x9e3779b1)) >>> 0;
-}
-
-export const roomCenter = (r: Room): Vec => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-
-export function generateMap(seed: number): GameMap {
-  const rng = new Rng(seed);
-  const w = MAP_W;
-  const h = MAP_H;
-  const tiles = new Uint8Array(w * h);
-  const carve = (x: number, y: number) => {
-    if (x > 0 && y > 0 && x < w - 1 && y < h - 1) tiles[y * w + x] = 1;
-  };
-
-  const rooms: Room[] = [];
-  for (let i = 0; i < 80 && rooms.length < 10; i++) {
-    const rw = rng.int(6, 11);
-    const rh = rng.int(5, 9);
-    const x = rng.int(2, w - rw - 3);
-    const y = rng.int(2, h - rh - 3);
-    if (rooms.some((r) => x < r.x + r.w + 2 && x + rw + 2 > r.x && y < r.y + r.h + 2 && y + rh + 2 > r.y)) continue;
-    rooms.push({ x, y, w: rw, h: rh });
-    for (let ty = y; ty < y + rh; ty++) for (let tx = x; tx < x + rw; tx++) carve(tx, ty);
-  }
-
-  const corridor = (a: Room, b: Room) => {
-    const ca = roomCenter(a);
-    const cb = roomCenter(b);
-    let x = Math.floor(ca.x);
-    let y = Math.floor(ca.y);
-    const tx = Math.floor(cb.x);
-    const ty = Math.floor(cb.y);
-    const brush = () => {
-      carve(x, y);
-      carve(x + 1, y);
-      carve(x, y + 1);
-      carve(x + 1, y + 1);
-    };
-    const horizontalFirst = rng.chance(0.5);
-    const walkX = () => {
-      while (x !== tx) {
-        x += Math.sign(tx - x);
-        brush();
-      }
-    };
-    const walkY = () => {
-      while (y !== ty) {
-        y += Math.sign(ty - y);
-        brush();
-      }
-    };
-    brush();
-    if (horizontalFirst) {
-      walkX();
-      walkY();
-    } else {
-      walkY();
-      walkX();
-    }
-  };
-
-  const d2 = (a: Room, b: Room) => {
-    const ca = roomCenter(a);
-    const cb = roomCenter(b);
-    return (ca.x - cb.x) ** 2 + (ca.y - cb.y) ** 2;
-  };
-
-  const linked = [0];
-  const rest = rooms.map((_, i) => i).slice(1);
-  while (rest.length) {
-    let bestA = 0;
-    let bestB = 0;
-    let best = Infinity;
-    for (const a of linked) {
-      for (let j = 0; j < rest.length; j++) {
-        const d = d2(rooms[a], rooms[rest[j]]);
-        if (d < best) {
-          best = d;
-          bestA = a;
-          bestB = j;
-        }
-      }
-    }
-    corridor(rooms[bestA], rooms[rest[bestB]]);
-    linked.push(rest[bestB]);
-    rest.splice(bestB, 1);
-  }
-  for (let i = 0; i < 2 && rooms.length > 2; i++) {
-    const a = rng.int(0, rooms.length - 1);
-    const b = rng.int(0, rooms.length - 1);
-    if (a !== b) corridor(rooms[a], rooms[b]);
-  }
-
-  let exitRoom = 0;
-  let far = -1;
-  for (let i = 1; i < rooms.length; i++) {
-    const d = d2(rooms[0], rooms[i]);
-    if (d > far) {
-      far = d;
-      exitRoom = i;
-    }
-  }
-
-  return { w, h, tiles, rooms, spawnRoom: 0, exitRoom, spawn: roomCenter(rooms[0]), exit: roomCenter(rooms[exitRoom]) };
 }
 
 export function isWall(map: GameMap, tx: number, ty: number): boolean {

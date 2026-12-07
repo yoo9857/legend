@@ -41,7 +41,7 @@ export function initRun(p: Player): void {
 }
 
 export function startStage(w: World, stage: number): boolean {
-  if (!w.saga || w.run || !STAGES[stage] || stage > unlockedStage(w) || w.players.size === 0) return false;
+  if (w.run || !STAGES[stage] || stage > unlockedStage(w) || w.players.size === 0) return false;
   w.run = { stage, time: 0, spawnAcc: 0, elite: 0, bossOut: false, bosses: [], pause: 0, kills: 0, bank: 0 };
   for (const p of w.players.values()) {
     initRun(p);

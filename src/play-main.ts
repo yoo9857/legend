@@ -1,11 +1,9 @@
 // 플레이용 서버: 게임 서버 + 화면(브라우저 클라이언트) 제공을 한 번에.
-//   node src/play-main.ts [동료 봇 수=0] [--lan] [--open] [--classic] [--dungeon]
+//   node src/play-main.ts [동료 봇 수=0] [--lan] [--open] [--all-stages]
 //   기본은 사가 모드: 마을 서관진이 거점이고, 열 편의 판을 차례로 넘는다. 성장은 saves/profiles.json 에 남는다.
 //   --all-stages : 시험용. 넘긴 편과 상관없이 열 편을 모두 연다(LEGEND_SAVES 로 다른 저장 파일과 함께 쓴다)
-//   --classic : 예전 방식(마을에서 수문장을 잡고 지하로 내려가는 던전)
 //   --lan  : 같은 공유기의 다른 PC 에서도 접속 허용 (기본은 이 PC 에서만)
 //   --open : 시작하면 브라우저를 자동으로 연다
-//   --dungeon : (--classic 과 함께) 지상 마을을 건너뛰고 지하 1층부터 시작
 import { exec } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -25,8 +23,6 @@ const botCount = Math.min(3, Number(args.find((a) => /^\d+$/.test(a)) ?? 0));
 const lan = args.includes('--lan');
 const port = Number(process.env.PORT ?? 8080);
 const seed = Date.now() % 1_000_000;
-const saga = !args.includes('--classic');
-const startFloor = !saga && args.includes('--dungeon') ? 1 : 0;
 
 const bundle = await build({
   entryPoints: [fileURLToPath(new URL('./client/main.ts', import.meta.url))],
@@ -61,7 +57,7 @@ const web = http.createServer((req, res) => {
 
 const store = fileStore(process.env.LEGEND_SAVES ?? fileURLToPath(new URL('../saves/profiles.json', import.meta.url)));
 const allStages = args.includes('--all-stages');
-const server = new GameServer(seed, startFloor, { saga, store, allStages });
+const server = new GameServer(seed, { store, allStages });
 attachWs(web, (conn) => server.accept(conn));
 
 const classes: ClassId[] = ['archer', 'mystic', 'blade'];
@@ -79,7 +75,7 @@ setInterval(() => {
 server.start();
 web.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
   const url = `http://localhost:${port}`;
-  console.log(`게임 실행 중: ${url}  (동료 봇 ${botCount}명, 시드 ${seed}, ${saga ? '사가 모드: 서관진 거점 + 열 편' : startFloor === 0 ? '예전 방식: 지상 마을 서관진' : '예전 방식: 지하 1층'})`);
+  console.log(`게임 실행 중: ${url}  (동료 봇 ${botCount}명, 시드 ${seed}, 서관진 거점 + 열 편${allStages ? ', 시험용: 모든 편 열림' : ''})`);
   console.log('끄려면 이 창에서 Ctrl+C');
   if (args.includes('--open') && process.platform === 'win32') exec(`start "" ${url}`);
 });

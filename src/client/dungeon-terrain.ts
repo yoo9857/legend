@@ -1,5 +1,5 @@
 import { isWall, type GameMap } from '../sim/map.ts';
-import { ISO_W, ISO_H, WALL_H, isoX, isoY, type IsoFloor } from './sprites.ts';
+import { ISO_W, ISO_H, isoX, isoY, type IsoFloor } from './sprites.ts';
 
 type Point = [number, number];
 let art: { floor: HTMLImageElement; wall: HTMLImageElement } | undefined;

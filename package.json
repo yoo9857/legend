@@ -11,7 +11,6 @@
     "play": "node src/play-main.ts --open",
     "server": "node src/server-main.ts",
     "bots": "node tools/bots.ts",
-    "sim": "node tools/sim.ts",
     "saga-sim": "node tools/saga-sim.ts",
     "data": "node tools/build-data.ts",
     "art": "node tools/art.ts",

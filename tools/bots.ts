@@ -20,13 +20,15 @@ for (let i = 0; i < count; i++) {
 console.log(`봇 ${count}명 접속: ${host}:${port}`);
 
 setInterval(() => {
+  const s = bots[0].snap;
+  if (s && !s.run && s.tick % 40 === 0) bots[0].start(Math.min(10, (bots[0].you?.cleared ?? 0) + 1));
   for (const b of bots) b.sendInput(botThink(b));
 }, 1000 / TICK_RATE);
 
 const report = () => {
   const s = bots[0].snap;
   if (!s) return console.log(bots[0].error || '아직 상태를 받지 못함');
-  console.log(`${s.floor}층 | ` + s.players.map((p) => `${p.name} Lv${p.level} ${p.alive ? `${p.hp}/${p.maxHp}` : '사망'}`).join(' | ') + ` | 요괴 ${s.monsters.length}`);
+  console.log(`${s.run ? `${s.run.stage}편 ${Math.round(s.run.time)}초` : '마을'} | ` + s.players.map((p) => `${p.name} Lv${p.level} ${p.alive ? `${p.hp}/${p.maxHp}` : '사망'}`).join(' | ') + ` | 요괴 ${s.monsters.length}`);
 };
 setInterval(report, 5000);
 

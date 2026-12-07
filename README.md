@@ -12,7 +12,7 @@ npm run play        게임을 띄우고 브라우저를 연다 (http://localhost
 
 - `npm run play -- 2` 동료 봇 둘과 함께
 - `npm run play -- --lan` 같은 공유기의 다른 PC 에서도 접속
-- `npm run play -- --classic` 예전 방식(던전)
+- `npm run play -- --all-stages` 시험용. 모든 편을 연다(`LEGEND_SAVES` 로 저장 파일을 따로 둔다)
 
 ## 조작
 

@@ -1,5 +1,5 @@
-// 전용 서버 실행: node src/server-main.ts [포트] [시드] [--classic]
-// 기본은 사가 모드(마을 거점 + 열 편). 성장은 saves/profiles.json 에 남는다.
+// 전용 서버 실행: node src/server-main.ts [포트] [시드]
+// 마을 서관진이 거점이고 열 편을 판으로 넘는다. 성장은 saves/profiles.json 에 남는다.
 import { GameServer } from './net/server.ts';
 import { TICK_RATE } from './net/protocol.ts';
 import { listenTcp } from './net/transport.ts';
@@ -9,11 +9,7 @@ import { fileURLToPath } from 'node:url';
 const nums = process.argv.slice(2).filter((a) => /^\d+$/.test(a));
 const port = Number(nums[0] ?? 7777);
 const seed = Number(nums[1] ?? Date.now() % 1_000_000);
-const saga = !process.argv.includes('--classic');
-
-const server = saga
-  ? new GameServer(seed, 0, { saga, store: fileStore(fileURLToPath(new URL('../saves/profiles.json', import.meta.url))) })
-  : new GameServer(seed);
+const server = new GameServer(seed, { store: fileStore(fileURLToPath(new URL('../saves/profiles.json', import.meta.url))) });
 listenTcp(port, (conn) => server.accept(conn));
 server.start();
 console.log(`서버 시작: 포트 ${port}, 시드 ${seed}, 초당 ${TICK_RATE}틱`);

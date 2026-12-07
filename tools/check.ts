@@ -30,6 +30,8 @@ const rel = (p: string) => relative(ROOT, p).replaceAll('\\', '/');
 const read = (p: string) => readFileSync(p, 'utf8');
 const textFiles = (dir: string) => walk(join(ROOT, dir)).filter((p) => TEXT.has(extname(p).toLowerCase()));
 
+const LINE_BREAK = /\r?\n/;
+
 type Check = { why: string; run: () => string[] };
 
 const notes = walk(VAULT, (n) => n === '.obsidian').filter((p) => p.endsWith('.md'));
@@ -141,6 +143,20 @@ const checks: Record<string, Check> = {
   'skill-notes': {
     why: '스킬과 경공 180종의 수치 원본은 data/스킬.csv 이고, 글은 인물별 노트에 있다. 이름, 내력, 재사용이 같아야 하고, CSV 의 수치는 노트의 문장에도 있어야 한다.',
     run: () => checkSkills(),
+  },
+  'no-legacy': {
+    why: '게임의 방식은 하나다(마을 거점 + 열 편). 예전 방식의 무작위 던전, 출구, 귀환, 지하 몇 층이 다시 들어오면 헷갈린다.',
+    run: () => {
+      const bad: string[] = [];
+      const words = /generateMap|recallToVillage|exitOpen|checkExit|spawnTable|guardianOf|--classic|--dungeon|지하 \$\{|'recall'|w\.saga|snap\.saga/;
+      for (const p of [...textFiles('src'), ...textFiles('tools'), join(ROOT, 'public/index.html')]) {
+        if (p === fileURLToPath(import.meta.url)) continue;
+        read(p).split(LINE_BREAK).forEach((line, i) => {
+          if (words.test(line)) bad.push(`${repoPath(p)}:${i + 1} ${line.trim().slice(0, 70)}`);
+        });
+      }
+      return bad;
+    },
   },
   'no-comments': {
     why: '주석은 쓰지 않는다. 설명이 필요하면 이름을 바꾸거나 구조를 고치고, 두루 걸친 약속은 CLAUDE.md 에 적는다. 실행 도구 맨 위의 사용법만 남긴다. 지우려면 node tools/comments.ts --strip',
