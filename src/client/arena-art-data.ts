@@ -1569,12 +1569,12 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "10": {
     "kit": "vein10",
     "environment": "underground",
-    "darkness": 0.72,
+    "darkness": 0.67,
     "playerRadius": 4.65,
     "ambient": "4,12,29",
-    "playerColor": "169,218,255",
+    "playerColor": "178,222,247",
     "fireColor": "68,164,255",
-    "fireRadius": 2.8,
+    "fireRadius": 2.65,
     "density": 0.59,
     "obstacles": [
       "mineral-fault",

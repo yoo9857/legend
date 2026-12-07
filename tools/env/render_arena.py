@@ -292,7 +292,7 @@ def sprite(name,layer=1):
     render(name,r0,u0,w,h,2*ppm,'PNG')
     meta[name]=[w/2,h/2,round(-r0*ppm,3),round(h/2+u0*ppm,3),layer]
     for obj in list(scene.objects):
-        if obj.type=='MESH':
+        if obj.type=='MESH' or obj.get('arena_sprite_light'):
             bpy.data.objects.remove(obj,do_unlink=True)
 
 def strand(name,points,radius,material):
@@ -434,6 +434,11 @@ def kit_palette(palette, edge):
             bs=m.node_tree.nodes.get('Principled BSDF')
             bs.inputs['Emission Color'].default_value=(*color,1)
             bs.inputs['Emission Strength'].default_value=.78
+        if name=='keystone':
+            bs=m.node_tree.nodes.get('Principled BSDF')
+            bs.inputs['Roughness'].default_value=.27
+            bs.inputs['Emission Color'].default_value=(*color,1)
+            bs.inputs['Emission Strength'].default_value=2.65
         if edge=='barrier' and name=='cold_glow':
             bs=m.node_tree.nodes.get('Principled BSDF')
             bs.inputs['Emission Color'].default_value=(*color,1)
@@ -451,9 +456,9 @@ def kit_palette(palette, edge):
             wobble.inputs['Detail'].default_value=3
             links.new(uv.outputs[0],wobble.inputs['Vector'])
             seam=nodes.new('ShaderNodeMapRange')
-            seam.inputs['From Min'].default_value=.008
-            seam.inputs['From Max'].default_value=.038
-            seam.inputs['To Min'].default_value=1.9
+            seam.inputs['From Min'].default_value=.003 if 'keystone' in palette else .008
+            seam.inputs['From Max'].default_value=.020 if 'keystone' in palette else .038
+            seam.inputs['To Min'].default_value=.72 if 'keystone' in palette else 1.9
             seam.inputs['To Max'].default_value=0
             distance=nodes.new('ShaderNodeMath')
             distance.operation='SUBTRACT'
@@ -858,6 +863,57 @@ def kit_shape(record,materials,seed):
             u,v=r*math.cos(dtheta),r*math.sin(dtheta)
             hh=h*(1-.10*j)
             column(glow if j in (0,3) else mat,z-.07,[(0,w*.22,d*.22,u,v),(hh*.59,w*.18,d*.18,u+.08,v),(hh,w*.015,d*.015,u+.16,v-.07)],'Crystal cleavage',(x,y),5+j%2)
+    elif shape=='ore_seam':
+        levels=[(.19,.83,.37,.67,.23),(.47,.31,.68,.12,.45),(.08,.44,.16,.43,.30)]
+        for j,profile in enumerate(levels):
+            points=[pt((i/4-.51)*w,-d*(.15+.16*math.sin(i*2.7+j)),h*(.28*j+z0)) for i,z0 in enumerate(profile)]
+            strand('Thin buried ore seam',points,d*(.121-j*.026),mat if j==0 else stone)
+            if j<2:
+                u=(.2-.3*j)*w
+                strand('Bifurcating mineral hairline',[points[2],pt(u,-d*.29,h*(.72+j*.14)),pt(u+w*.12,-d*.07,h*(1.03+j*.15))],d*.044,mat)
+    elif shape=='mineral_seal':
+        s=materials.get('keystone',glow)
+        def seam(cx,cz,rx,rz,angles,reach):
+            return [pt(cx+rx*math.cos(q),reach,cz+rz*math.sin(q)) for q in angles]
+        def ring(cx,cz,rx,rz,reach):
+            return seam(cx,cz,rx,rz,[i*math.tau/40 for i in range(41)],reach)
+        edge=[(-.44,0),(.44,0),(.45,.56),(.34,.77),(.15,.90),(-.03,.94),(-.28,.85),(-.42,.72)]
+        pos=[pt(u*w,span*d,v*h) for span in (.33,-.47) for u,v in edge]
+        mesh('Buried basalt door',pos,[tuple(range(7,-1,-1)),tuple(range(8,16))]+[(i,(i+1)%8,(i+1)%8+8,i+8) for i in range(8)],dark)
+        for j in range(13):
+            lo=(.08+j*.985/13)*math.pi
+            hi=(.08+(j+.90)*.985/13)*math.pi
+            verts=[]
+            for span in (.40,-.73):
+                for q,r in ((lo,.40),(hi,.40),(hi,.54),(lo,.54)):
+                    verts.append(pt(r*w*math.cos(q),d*span,h*(.53+r*.69*math.sin(q))))
+            mesh('Fractured ashlar arch',verts,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],mat if j%4 else highlight)
+        for side in (-1,1):
+            for j in range(5):
+                k=side*w*(.465+.022*math.sin(j*3+side))
+                cube('Offset dressed jamb',pt(k,-d*.22,h*(.052+.109*j)),(w*.15,d*1.13,h*.107),mat,a)
+        zz=h*.425
+        strand('Recessed circular lock seat',ring(0,zz,w*.319,h*.242,-d*.51),d*.115,dark)
+        for track in (.925,1.075):
+            strand('Chiselled rune ring',ring(0,zz,w*.277*track,h*.203*track,-d*.63),d*.036,highlight)
+        for j in range(13):
+            q=j*math.tau/13+.16
+            cx,cz=w*.274*math.cos(q),zz+h*.205*math.sin(q)
+            c,sn=math.cos(q),math.sin(q)
+            variant=j%3
+            glyph=[(-.066,.04),(.068,.04),(.034,-.08)] if variant==0 else [(-.079,-.03),(0,.071),(.072,-.051),(.024,-.096)] if variant==1 else [(-.07,.038),(.062,.063),(.035,-.077),(-.066,-.025)]
+            strand('Cut angular ward sigil',[pt(cx+c*r-sn*t,-d*.69,cz+sn*r+c*t) for r,t in glyph],d*.021,glow if j%4==0 else highlight)
+        points=[pt(0,-d*.87,zz+h*.105),pt(-w*.103,-d*.83,zz+.02),pt(-w*.060,-d*.81,zz-h*.084),pt(0,-d*.84,zz-h*.139),pt(w*.105,-d*.78,zz-h*.016),pt(w*.070,-d*.86,zz+h*.067),pt(-w*.014,-d*1.30,zz+h*.014)]
+        mesh('Faceted crystal lock',points,[(i,(i+1)%6,6) for i in range(6)]+[(5,4,3,2,1,0)],s)
+        strand('Crystal cleft light',[points[i] for i in (0,6,3)],d*.032,glow)
+        lamp=bpy.data.lights.new('Cold lock scatter','POINT')
+        lamp.color=(.17,.57,1)
+        lamp.energy=34
+        lamp.shadow_soft_size=.36
+        source=bpy.data.objects.new('Cold lock scatter',lamp)
+        source.location=pt(0,-d*2,zz)
+        source['arena_sprite_light']=True
+        scene.collection.objects.link(source)
     elif shape=='sealed_relic':
         blade=w*.113
         mesh('Relic catching dusk',[pt(px,py,pz) for px,py,pz in [(0,0,-.21),(-blade,-d*.12,.09),(0,-d*.25,.09),(blade,-d*.10,.09),(-blade*.83,-d*.1,h*.27),(0,-d*.22,h*.28),(blade*.87,-d*.09,h*.27),(0,d*.15,.11),(0,d*.14,h*.28)]],[(0,1,2),(0,2,3),(1,4,5,2),(2,5,6,3),(0,7,1),(0,3,7),(1,7,8,4),(7,3,6,8),(4,8,6,5)],mat)
