@@ -442,6 +442,12 @@ def theme_ground(x,y):
                     np.maximum(glow_alpha,halo*.48+core*.63,out=glow_alpha)
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
+    if theme.get('wallFoot'):
+        foot=theme['wallFoot']
+        undulation=foot['warp']*surface(x+17,y-23,1.16)
+        offset=np.maximum(0,edge-foot['centre']-undulation)
+        contact=clip(1-offset/foot['width'])**1.6
+        color*=1-(foot['darkening']*contact*(~exterior))[...,None]
     color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
     if exterior.any() and refined:
         depth=modern['edgeDepth']
@@ -450,8 +456,22 @@ def theme_ground(x,y):
         mist=np.array(refined['haze'])
         valley=clip(1-extent)*refined['hazeStrength']
         outer=outer*(1-valley[...,None])+valley[...,None]*mist
-        grain=(5*surface(x+72,y-42,.34)+3*chips)*extent
-        outer+=grain[...,None]
+        skirt=refined.get('wallSkirt')
+        if skirt:
+            px,py=(x-y)*width/2,(x+y)*height/2
+            f0,f1,f2=skirt['scales']
+            a0,a1,a2=skirt['amplitude']
+            tooth=gradient_at(px/f0-5.7,py/f0+9.1)
+            knoll=gradient_at(px/f1+3.7,py/f1-13.2)
+            broadstone=gradient_at(px/f2-.36,py/f2+1.13)
+            upland=(tooth*a0+knoll*a1+broadstone*a2)*(.68+.32*extent)
+            weather=clip(1+edge/(depth*.56))*clip(.59+1.42*knoll+.78*broadstone)
+            outer+=upland[...,None]
+            outer-=weather[...,None]*np.array(skirt['dark'])
+            outer=outer*(1-skirt['hazeNudge']*.15)+mist*(skirt['hazeNudge']*.15)
+        else:
+            grain=(5*surface(x+72,y-42,.34)+3*chips)*extent
+            outer+=grain[...,None]
         color[exterior]=outer[exterior]
     elif exterior.any() and modern:
         extent=clip((edge+modern.get('edgeDepth',10)+.8)/modern.get('edgeDepth',10))
@@ -535,7 +555,7 @@ def shadow_stamps():
     if not shadow:return
     shade=Image.new('L',canvas.size)
     pen=ImageDraw.Draw(shade)
-    vector=modern['sun']['direction']
+    vector=shadow.get('direction',modern['sun']['direction'])
     norm=math.hypot(vector[0],vector[1])
     ux,uy=vector[0]/norm,vector[1]/norm
     stretch=shadow['length']
@@ -563,7 +583,7 @@ def shadow_stamps():
 if refined:
     landscape()
     shadow_stamps()
-talus=Image.open(out/f'{kit}_wall_corner_outer.png').convert('RGBA')
+talus=Image.open(out/(f'{kit}_'+('joint_scree' if theme and theme.get('wallFoot') else 'wall_corner_outer')+'.png')).convert('RGBA')
 scree=[]
 for side in range(4):
     for i in range(int(size*3.8)):

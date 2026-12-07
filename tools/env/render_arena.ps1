@@ -1,4 +1,4 @@
-param([int]$Chapter = 7,[switch]$Front)
+param([int]$Chapter = 7,[switch]$Front,[switch]$WallsOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..\..')
 $blender = $env:LEGEND_BLENDER
@@ -21,10 +21,18 @@ $layout = Join-Path ([IO.Path]::GetTempPath()) ('legend-arena-' + [guid]::NewGui
 [IO.File]::WriteAllText($layout, $spec)
 try {
     $mode = @()
+    if ($Front -and $WallsOnly) { throw 'Choose a single render scope.' }
     if ($Front) { $mode = @('--front') }
+    if ($WallsOnly) { $mode = @('--walls-only') }
     & $blender -b -t 8 --factory-startup --python-exit-code 1 --python (Join-Path $PSScriptRoot 'render_arena.py') -- @mode $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     if ($Front) { return }
+    $whole = [IO.Path]::ChangeExtension($layout,'.wall')
+    if (Test-Path -LiteralPath $whole) {
+        & python (Join-Path $PSScriptRoot 'slice_arena_walls.py') $whole
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    }
+    if ($WallsOnly) { return }
     & python (Join-Path $PSScriptRoot 'bake_arena.py') $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } finally {

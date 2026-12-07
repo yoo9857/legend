@@ -1311,7 +1311,17 @@ def shared_kit(rows):
                 ob.data.energy=1.30
                 ob.data.color=(.66,.76,.90)
     ms=kit_palette(settings['palette'],edge)
-    kit_walls(settings['edge'],ms,bool(round2))
+    continuous=settings['edge'].get('continuous')
+    if continuous:
+        sys.path.insert(0,str(Path(__file__).parent))
+        from continuous_arena import art
+        art(globals(),continuous,ms,Path(sys.argv[-1]).with_suffix('.wall'))
+        if '--walls-only' in sys.argv:
+            print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)
+            sys.exit(0)
+    else:
+        if '--walls-only' in sys.argv:raise ValueError('Continuous wall profile is absent')
+        kit_walls(settings['edge'],ms,bool(round2))
     for r in rows:
         if r['kind']!='prop': continue
         for i,record in enumerate(json.loads(r['spec'])):
