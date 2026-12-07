@@ -188,6 +188,14 @@ def theme_ground(x,y):
         groove=np.maximum(0,-row)**2
         halo=bed_region*(15*row-10*groove+3.5*chips)
         color+=halo[...,None]*np.array((1.20,1.0,.60))
+    if theme.get('riverbed'):
+        river=np.minimum.reduce([path_distance(x,y,s) for s in theme['riverbed']])+.12*broad+.07*mid
+        silt=clip((1.05-river)*5.5)
+        cut=np.exp(-((river-1.03)/.18)**2)
+        cobble,tone=bed(fractures,x+.13*mid,y+.19*broad)
+        dampcut=clip(1-cobble/.062)*theme['riverbedCracks']
+        base=np.array(theme['riverbedColor'])+(12*tone-18*dampcut+6*chips)[...,None]
+        color=color*(1-silt[...,None]*.77)+base*silt[...,None]*.77-cut[...,None]*np.array([22,15,9])
     sun=theme.get('dapple')
     if sun:
         canopy=noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)

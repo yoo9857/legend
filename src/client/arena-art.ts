@@ -313,6 +313,18 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
       const y=((v>>>12)%h+(h-(now*(.014+v%4*.004))%h))%h;
       ctx.fillRect(x,y,1+(v%4)*.37,1+(v%3)*.31);
     }
+  } else if (air === 'dust') {
+    const veil = ctx.createLinearGradient(0,0,0,h);
+    veil.addColorStop(0,'rgba('+(tint??'158,149,132')+',.19)');
+    veil.addColorStop(.72,'rgba('+(tint??'158,149,132')+',.03)');
+    veil.addColorStop(1,'transparent');
+    ctx.fillStyle=veil;
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='rgba('+(tint??'158,149,132')+',.25)';
+    for(let i=0;i<19;i++){
+      const v=variation(i,49);
+      ctx.fillRect((v%w+now*.019)%w,((v>>>10)%h+Math.sin(now*.003+v)*9)%h,1+v%2,1);
+    }
   } else if (air === 'mist') {
     const mist = ctx.createLinearGradient(0,0,0,h);
     mist.addColorStop(0,'rgba('+(tint??'196,213,205')+',.105)');

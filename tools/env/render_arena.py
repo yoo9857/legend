@@ -616,6 +616,18 @@ def kit_shape(record,materials,seed):
         shale('Fractured standing slab',pt(0,0,h*.43),(w*.47,d*.52,h*.69),seed,3,mat)
         for j in range(3):
             angular_wood('Mineral seam',pt(-w*.43,-d*.21,h*(.25+j*.18)),pt(w*.43,-d*.19,h*(.27+j*.18)),.013,highlight,5)
+    elif shape=='skeleton':
+        for j in range(12):
+            frac=j/11
+            cy=-d*.47+d*.92*frac
+            swell=math.sin(math.pi*frac)
+            angular_wood('Vertebral fragment',pt(-w*.048,cy,-.02),pt(w*.071,cy+.025,.058+.025*swell),.026,mat,7)
+            if 0<j<10:
+                reach=w*(.28+.18*swell)
+                for side in (-1,1):
+                    rib=[pt(side*reach*math.sin(t*2.65),cy+.075*t,h*(.08+.67*swell)*t) for t in (i/12 for i in range(13))]
+                    strand('Eroded swept rib',rib,.015+(j%3)*.003,mat)
+        shale('Weathered skull spall',pt(.057,d*.42,.09),(w*.21,d*.20,.12),seed+16,2,mat)
     elif shape=='frozen_fall':
         silver=materials.get('ice_silver',mat)
         vertices=[]
@@ -794,6 +806,13 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='strata':
+            for j in range(3+k%3):
+                u=-3.31+j*6.68/(2+k%3)
+                hh=.40+.28*math.sin(j*2.8+k)**2
+                form('slab',u,-.88,-.17,1.21,.69,hh,'rock',-25+9*j,k+j)
+                form('ridge_rock',u+.22,-.42,-.11,.56,.89,hh*.85,'stone',16*j,k+35+j)
+            return
         if style=='snow':
             for j in range(3+k%2):
                 u=-2.94+j*2.11+.31*math.sin(j+k)
@@ -828,6 +847,29 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='strata':
+        for j in range(2+k%2):
+            width=8.31/(2+k%2)
+            u=-4.1+width*(j+.5)
+            height=h*(.84+.15*math.sin(k*2.7+j*1.3)**2)
+            vertices=[]
+            faces=[]
+            for t in (0,.09,.16,.24,.33,.40,.49,.58,.68,.75,.84,.92,1):
+                span=width*(.53-.09*t+.025*math.sin(t*29+j))
+                v=-.96-.48*t+.21*math.sin(t*16+k)
+                for du,dv in ((-span,-.65),(-span,.68),(-span*.64,.97),(span*.48,.81),(span,.62),(span,-.78)):
+                    vertices.append(local(u+du+math.sin(t*4+j)*.19,v+dv,height*t-.2))
+                i=len(vertices)-6
+                if i:
+                    faces.extend((i+p,i+(p+1)%6,i-6+(p+1)%6,i-6+p) for p in range(6))
+            faces.extend(((5,4,3,2,1,0),tuple(range(len(vertices)-6,len(vertices)))))
+            obj=mesh('Sheer stratified eroded cliff',vertices,faces,ms['rock'])
+            obj.data.materials.append(ms['stone'])
+            obj.data.materials.append(ms['shadow'])
+            for i,poly in enumerate(obj.data.polygons):
+                poly.material_index=1 if i//6 in (2,4,8,10) else 2 if i//6 in (3,7) else 0
+            for t in profile['bands']:
+                form('ridge_rock',u-.12,-.16,height*t-.13,width*.73,.56,.49,'stone',22*math.sin(j+k),k*16+j)
     elif style=='snow':
         for j in range(3+k%3):
             u=-3.32+j*(6.64/(2+k%3))

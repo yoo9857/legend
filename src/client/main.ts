@@ -443,7 +443,7 @@ function frame(now: number): void {
     arenaLight(ctx, map, arena, sx, sy, W, H, snap.players.filter(p => p.alive).map(at), now);
   }
   const eye = me ? { x: arena ? sx(cam.x, cam.y) : W / 2, y: arena ? sy(cam.x, cam.y) : H / 2, depth: cam.x + cam.y } : undefined;
-  const env = arena ? arenaSprites(ctx, map, arena, sx, sy, W, H, eye, now) : map.props ? envSprites(ctx, map, sx, sy, W, H, eye) : undefined;
+  const env = arena ? arenaSprites(ctx, map, arena, sx, sy, W, H, eye, now, arena.atlas.ARENA_ROUND2?.overhang ? [...snap.players,...snap.monsters].filter(p => 'alive' in p ? p.alive : true).map(p => { const q=at(p); return {x:sx(q.x,q.y),y:sy(q.x,q.y),depth:q.x+q.y}; }) : undefined) : map.props ? envSprites(ctx, map, sx, sy, W, H, eye) : undefined;
   if (env) for (const u of env.under) u.draw();
 
 

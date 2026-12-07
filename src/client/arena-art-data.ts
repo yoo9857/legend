@@ -101,64 +101,33 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "2": {
     "kit": "gorge2",
     "environment": "outdoor",
-    "darkness": 0.21,
-    "playerRadius": 3.5,
-    "ambient": "48,43,42",
-    "playerColor": "205,176,131",
-    "fireColor": "230,157,96",
-    "fireRadius": 2.65,
+    "darkness": 0.31,
+    "playerRadius": 2.6,
+    "ambient": "72,63,57",
+    "playerColor": "218,214,191",
+    "fireColor": "220,180,122",
+    "fireRadius": 0,
     "density": 0.7,
     "obstacles": [
       "gorge_needles",
       "dead_hawthorn",
-      "sandstone_toe",
-      "dry_larch"
+      "landslide_wedge",
+      "sandstone_toe"
     ],
     "clusters": [
       [
         "fixed",
-        36.9,
+        36,
         0.5,
         [
           [
             "locked_mouth",
             0,
             0
-          ],
-          [
-            "brazier",
-            -2.9,
-            0
-          ],
-          [
-            "brazier",
-            2.8,
-            0
           ]
         ],
-        1.45,
-        [
-          "fallen_sill",
-          "shale_chips"
-        ]
-      ],
-      [
-        "reserve",
-        14,
-        12,
-        [
-          [
-            "dead_hawthorn",
-            0,
-            0
-          ]
-        ],
-        1.42,
-        [
-          "washed_bones",
-          "shale_chips",
-          "badland_grass"
-        ]
+        1.4,
+        []
       ],
       [
         "reserve",
@@ -166,66 +135,64 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         43,
         [
           [
-            "gorge_needles",
+            "bleached_ribcage",
             0,
             0
           ]
         ],
-        1.42,
+        1.2,
         [
-          "washed_bones",
-          "shale_chips"
+          "fallen_rib",
+          "washed_bones"
         ]
       ],
       [
         "reserve",
-        49,
-        16,
+        47,
+        17,
         [
           [
-            "broken_marker",
+            "bleached_ribcage",
             0,
             0
           ]
         ],
-        1.42,
+        1.2,
         [
-          "fallen_sill",
-          "badland_grass"
+          "flood_wrack"
         ]
       ],
       [
         "reserve",
-        53,
-        49,
+        10,
+        34,
         [
           [
-            "sandstone_toe",
+            "landslide_wedge",
             0,
             0
           ]
         ],
-        1.42,
+        1.27,
         [
-          "shale_chips",
-          "washed_bones",
-          "badland_grass"
+          "talus_slivers",
+          "silt_cobbles"
         ]
       ],
       [
         "reserve",
-        8,
-        35,
+        52,
+        47,
         [
           [
-            "torn_seal_stand",
+            "dead_hawthorn",
             0,
             0
           ]
         ],
-        1.42,
+        1.27,
         [
-          "fallen_sill"
+          "brittle_roots"
         ]
       ]
     ]
