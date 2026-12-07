@@ -487,7 +487,30 @@ def old_tree(pos,dims,pine,mat,wood,snow=None):
             if snow is not None:
                 shale('Snow on bough',((x+e[0])*.5,(y+e[1])*.5,e[2]+h*.095),(w*r*.27,d*r*.22,h*.054),j,2,snow)
         else:
-            shale('Broadleaf crown',branch,(w*.23,d*.21,h*.13),j,2,mat)
+            bx,by,bz=branch
+            shale('Folded canopy',(bx,by,bz),(w*(.19+.045*math.sin(j*2.4)),d*(.17+.041*math.cos(j*4.1)),h*(.075+.030*math.cos(j*1.7))),j,3,mat)
+            buds=[]
+            bud_faces=[]
+            for leaf in range(9):
+                kk=j*9+leaf
+                turn=kk*2.399
+                r=.58+.34*math.sin(kk*1.7)
+                tx=bx+math.cos(turn)*w*.198*r
+                ty=by+math.sin(turn)*d*.175*r
+                tz=bz+h*(.052+.046*math.sin(kk*3.1))
+                leaf_w=w*(.046+.016*math.sin(kk*2.5))
+                start=len(buds)
+                for i in range(6):
+                    q=turn+i*math.tau/6
+                    buds.append((tx+leaf_w*math.cos(q),ty+leaf_w*.79*math.sin(q),tz+leaf_w*.18*math.cos(q*3)))
+                buds.append((tx-.18*leaf_w,ty,tz+leaf_w*.56))
+                buds.append((tx+.19*leaf_w,ty,tz-leaf_w*.40))
+                for i in range(6):
+                    a2=start+i
+                    b2=start+(i+1)%6
+                    bud_faces.append((a2,b2,start+6))
+                    bud_faces.append((b2,a2,start+7))
+            mesh('Scattered leaf sprigs',buds,bud_faces,mat,True)
     if pine and mat is not None:
         column(mat,z,[(h*.78,w*.126,d*.106,0,0),(h*.88,w*.087,d*.072,.045,0),(h*.96,w*.037,d*.043,.074,-.018),(h*1.024,.011,.013,.088,-.015)],'Tapered whorl',(x+ax*.71,y),9)
         if snow is not None:

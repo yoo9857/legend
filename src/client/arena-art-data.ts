@@ -374,6 +374,113 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ]
     ]
   },
+  "4": {
+    "kit": "valley4",
+    "environment": "outdoor",
+    "darkness": 0.28,
+    "playerRadius": 4.4,
+    "ambient": "44,66,54",
+    "playerColor": "224,233,177",
+    "fireColor": "237,190,112",
+    "fireRadius": 2.1,
+    "density": 0.82,
+    "obstacles": [
+      "alders",
+      "katsura_sapling",
+      "bank_boulder",
+      "windfall_root"
+    ],
+    "clusters": [
+      [
+        "reserve",
+        25,
+        24,
+        [
+          [
+            "katsura",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fern_rosette",
+          "root_steps",
+          "brook_pebbles"
+        ]
+      ],
+      [
+        "reserve",
+        14,
+        48,
+        [
+          [
+            "bank_boulder",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "spring_rim",
+          "sedge",
+          "brook_pebbles"
+        ]
+      ],
+      [
+        "reserve",
+        51,
+        22,
+        [
+          [
+            "alders",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "spring_rim",
+          "sedge",
+          "fern_rosette"
+        ]
+      ],
+      [
+        "reserve",
+        48,
+        47,
+        [
+          [
+            "windfall_root",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fern_rosette",
+          "root_steps"
+        ]
+      ],
+      [
+        "reserve",
+        16,
+        15,
+        [
+          [
+            "katsura_sapling",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "sedge",
+          "brook_pebbles"
+        ]
+      ]
+    ]
+  },
   "7": {
     "kit": "cave7",
     "environment": "underground",

@@ -134,6 +134,8 @@ def theme_ground(x,y):
             color+=height[...,None]*(.16+.41*wash[...,None])
             packed=noise(x*.52+y*.11,y*.89,3.6)
             color+=(path*(9*packed+4.6*chips))[...,None]
+        elif mode=='moss':
+            color+=height[...,None]*(.23+.28*path[...,None])
         else:
             color+=height[...,None]*(.65+.35*path[...,None])
     if mode=='dirt':
@@ -163,12 +165,14 @@ def theme_ground(x,y):
     if split:
         t=clip((x-size/2+broad*.9)/8+.5)
         color+=np.array(split[0])*(1-t[...,None])+np.array(split[1])*t[...,None]
-    if theme.get('stream'):
-        d=path_distance(x,y,theme['stream'])+.09*broad
-        water=clip((1-d)*19)
-        rim=clip((1.28-d)*5)*.51
-        rip=.016*grain+clip(.12+np.cos((x+y*.37)*11+7*d))*.19
-        river=np.array(theme.get('water',[38,68,68]))+26*rip[...,None]+grain[...,None]*.27
+    streams=theme.get('streams',[]) or ([theme['stream']] if theme.get('stream') else [])
+    if streams:
+        d=np.minimum.reduce([path_distance(x,y,s) for s in streams])+.19*broad+.09*mid
+        water=clip((1-d)*17)
+        rim=clip((1.20-d)*4)*.39
+        rip=.021*grain+clip(-.24+np.cos((x+y*.37)*11+7*d))*.18
+        shallows=np.exp(-((d-.84)/.25)**2)
+        river=np.array(theme.get('water',[38,68,68]))+(26*rip+grain*.35)[...,None]+shallows[...,None]*np.array((13,22,14))
         color=color*(1-rim[...,None])
         color=color*(1-water[...,None])+river*water[...,None]
     ice_cracks=None
