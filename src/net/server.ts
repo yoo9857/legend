@@ -1,5 +1,5 @@
 // 게임 서버: 접속 관리 + 고정 틱 루프 + 스냅샷 방송. 한 인스턴스 = 한 파티의 던전.
-import { endRun, pickUpgrade, startStage } from '../sim/run.ts';
+import { endRun, pickUpgrade, rerollChoices, startStage } from '../sim/run.ts';
 import type { Profile } from '../sim/types.ts';
 import { addPlayer, createWorld, equipItem, exportProfile, forgeItem, privateView, recallToVillage, removePlayer, sellItem, snapshot, spendStat, step } from '../sim/world.ts';
 import type { World } from '../sim/world.ts';
@@ -84,6 +84,8 @@ export class GameServer {
       startStage(this.world, msg.stage);
     } else if (msg.t === 'pick') {
       pickUpgrade(this.world, p.id, msg.i);
+    } else if (msg.t === 'reroll') {
+      rerollChoices(this.world, p.id);
     } else if (msg.t === 'forge') {
       if (forgeItem(this.world, p.id)) this.persist(client);
     } else if (msg.t === 'sell') {

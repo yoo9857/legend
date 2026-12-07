@@ -17,6 +17,7 @@ export type ClientMsg =
   // ── 사가 모드 ──
   | { t: 'start'; stage: number } // 그 편의 판을 연다(마을에서)
   | { t: 'pick'; i: number } // 레벨업 선택지 고르기
+  | { t: 'reroll' } // 선택지 다시 뽑기
   | { t: 'forge' } // 포가 화로에서 장비 벼리기
   | { t: 'sell'; item: number }
   | { t: 'leave' }; // 판을 접고 마을로
@@ -63,6 +64,8 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return num(m.i) ? { t: 'pick', i: Math.floor(m.i) } : null;
     case 'forge':
       return { t: 'forge' };
+    case 'reroll':
+      return { t: 'reroll' };
     case 'sell':
       return num(m.item) ? { t: 'sell', item: m.item } : null;
     case 'leave':

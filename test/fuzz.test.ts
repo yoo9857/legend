@@ -2,7 +2,7 @@
 // "어떤 일이 있어도 참이어야 하는 것"만 본다. 실패하면 시드와 틱이 나오므로 그대로 다시 돌릴 수 있다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PASSIVE_MAX, PASSIVE_SLOTS, STAGES, STAGE_FLOOR, WEAPON_MAX, WEAPON_SLOTS } from '../src/data/saga.ts';
+import { PASSIVE_MAX, PASSIVE_SLOTS, STAGES, STAGE_FLOOR, WEAPONS, WEAPON_MAX, WEAPON_SLOTS } from '../src/data/saga.ts';
 import { PROTOCOL } from '../src/net/protocol.ts';
 import { GameServer } from '../src/net/server.ts';
 import { memoryStore } from '../src/net/store.ts';
@@ -21,6 +21,7 @@ function randomMessage(rng: Rng, seq: number): unknown {
   const r = rng.next();
   if (r < 0.8) return { t: 'input', seq, mx: dir(), my: dir(), ax: dir(), ay: dir(), attack: rng.chance(0.5), skill: rng.chance(0.9) ? rng.int(0, 2) : wild() };
   if (r < 0.88) return { t: 'pick', i: rng.chance(0.85) ? rng.int(0, 2) : wild() };
+  if (r < 0.9) return { t: 'reroll' };
   if (r < 0.92) return { t: 'start', stage: rng.chance(0.85) ? rng.int(-1, 12) : wild() };
   if (r < 0.94) return { t: 'forge' };
   if (r < 0.96) return { t: rng.pick(['sell', 'equip']), item: rng.chance(0.8) ? rng.int(1, 400) : wild() };
@@ -59,10 +60,12 @@ function invariants(w: World, where: string): void {
     assert.equal(!!p.run, !!w.run, `${where}: 판 상태가 일행과 어긋남`);
     if (p.run) {
       assert.ok(p.run.weapons.length >= 1 && p.run.weapons.length <= WEAPON_SLOTS);
-      for (const ws of p.run.weapons) assert.ok(ws.lv >= 1 && ws.lv <= WEAPON_MAX, `${where}: 무공 ${ws.id} ${ws.lv}단`);
+      for (const ws of p.run.weapons) assert.ok(WEAPONS[ws.id] && ws.lv >= 1 && ws.lv <= (WEAPONS[ws.id].evolved ? 1 : WEAPON_MAX), `${where}: 무공 ${ws.id} ${ws.lv}단`);
+      assert.equal(new Set(p.run.weapons.map((ws) => ws.id)).size, p.run.weapons.length, `${where}: 같은 무공이 둘`);
       assert.ok(Object.keys(p.run.passives).length <= PASSIVE_SLOTS);
       for (const lv of Object.values(p.run.passives)) assert.ok(lv >= 1 && lv <= PASSIVE_MAX);
-      assert.ok(p.run.choices.length <= 3 && p.run.queued >= 0);
+      assert.ok(p.run.choices.length <= 3 && p.run.queued >= 0 && p.run.rerolls >= 0);
+      for (const id of p.run.choices) assert.ok(/^[wpex]:/.test(id), `${where}: 모르는 선택지 ${id}`);
     }
   }
   for (const m of w.monsters.values()) {

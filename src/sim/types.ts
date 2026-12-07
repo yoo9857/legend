@@ -65,6 +65,7 @@ export type RunState = {
   passives: Record<string, number>;
   choices: string[]; // 고르기를 기다리는 선택지. 비어 있지 않으면 세계가 멈춘다.
   queued: number; // 아직 선택지를 펴지 않은 레벨업 수
+  rerolls: number; // 남은 다시 뽑기
   gold: number;
   kills: number;
   dash: number; // 보법 재사용 남은 시간

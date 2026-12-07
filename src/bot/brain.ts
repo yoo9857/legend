@@ -1,6 +1,7 @@
 // 자동 플레이 봇. 사람 대신 조작을 만들어 낸다. 용도: 무인 테스트, 밸런스 측정, 서버 부하 시험.
 // 사람과 똑같이 스냅샷만 보고 판단하고 조작만 보낸다(서버 내부를 들여다보지 않는다).
 import { CLASSES, MONSTERS, itemScore } from '../data/content.ts';
+import { WEAPONS } from '../data/saga.ts';
 import type { GameClient } from '../net/client.ts';
 import { findPath, lineOfSight } from '../sim/map.ts';
 import type { Input, Vec } from '../sim/types.ts';
@@ -21,8 +22,13 @@ function runThink(c: GameClient, me: { x: number; y: number; hp: number; maxHp: 
     if (picked.get(c) !== sig) {
       picked.set(c, sig);
       // 가진 것을 올리는 쪽을 먼저(자리를 아껴 끝까지 키운다)
-      const owned = run.choices.findIndex((id) => run.weapons.some((w) => 'w:' + w.id === id) || (id.startsWith('p:') && id.slice(2) in run.passives));
-      c.pick(Math.max(0, owned));
+      // 합이 되면 합을, 아니면 가진 것을 올리고, 가진 무공의 합에 드는 심법을 먼저 든다
+      const rank = (id: string) => (id.startsWith('e:') ? 4 : run.weapons.some((w) => 'w:' + w.id === id) ? 3 : id.startsWith('p:') && id.slice(2) in run.passives ? 2 : run.weapons.some((w) => 'p:' + WEAPONS[w.id].evolve?.with === id) ? 1 : 0);
+      let best = 0;
+      run.choices.forEach((id, i) => {
+        if (rank(id) > rank(run.choices[best])) best = i;
+      });
+      c.pick(best);
     }
     return IDLE;
   }

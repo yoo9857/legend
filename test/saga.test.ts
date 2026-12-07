@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { botThink } from '../src/bot/brain.ts';
 import { MONSTERS } from '../src/data/content.ts';
-import { STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runNeed, weaponStat } from '../src/data/saga.ts';
+import { PASSIVES, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runNeed, weaponStat } from '../src/data/saga.ts';
 import { GameClient } from '../src/net/client.ts';
 import { DT, parseClientMsg } from '../src/net/protocol.ts';
 import { GameServer } from '../src/net/server.ts';
 import { memoryStore } from '../src/net/store.ts';
 import { loopbackPair } from '../src/net/transport.ts';
 import { buildFloorMap, findPath, isWall } from '../src/sim/map.ts';
-import { pickUpgrade, startStage, unlockedStage } from '../src/sim/run.ts';
+import { pickUpgrade, rerollChoices, startStage, unlockedStage } from '../src/sim/run.ts';
 import type { GameEvent } from '../src/sim/types.ts';
 import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, sellItem, snapshot, step } from '../src/sim/world.ts';
 
@@ -27,10 +27,69 @@ test('사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 
   }
   for (const id of Object.values(STARTER)) assert.ok(WEAPONS[id]);
   for (const id of Object.keys(WEAPONS)) {
-    assert.equal(WEAPONS[id].up.length, WEAPON_MAX - 1, `${id}: 단계 수`);
+    const def = WEAPONS[id];
+    if (def.evolved) continue;
+    assert.equal(def.up.length, WEAPON_MAX - 1, `${id}: 단계 수`);
     const top = weaponStat(id, WEAPON_MAX);
-    assert.ok(top.mult > weaponStat(id, 1).mult && (WEAPONS[id].kind === 'orbit' || top.cd > 0.2), `${id}: 끝 단계 수치`);
+    assert.ok(top.mult > weaponStat(id, 1).mult && (def.kind === 'orbit' || top.cd > 0.2), `${id}: 끝 단계 수치`);
+    // 합: 짝 심법이 있고, 합쳐진 무공은 같은 갈래이며 끝 단계보다 세다
+    const ev = def.evolve;
+    assert.ok(ev && PASSIVES[ev.with] && WEAPONS[ev.to]?.evolved, `${id}: 합의 짝`);
+    const merged = weaponStat(ev.to, 1);
+    assert.equal(WEAPONS[ev.to].kind, def.kind);
+    const dps = (s: typeof top) => (s.mult * Math.max(1, s.count)) / (s.cd || 1);
+    assert.ok(dps(merged) > dps(top) * 1.5, `${id}: 합쳐도 세지지 않는다`);
   }
+  assert.equal(new Set(Object.values(WEAPONS).map((d) => d.evolve?.with).filter(Boolean)).size, Object.keys(PASSIVES).length, '심법마다 합의 짝이 하나씩 있어야 한다');
+});
+
+test('무공의 합: 끝 단계 무공과 짝 심법이 모이면 합이 선택지에 나오고, 고르면 바뀐다', () => {
+  const w = createWorld(12, 0, true);
+  const p = addPlayer(w, 'hero', 'blade');
+  startStage(w, 1);
+  const r = p.run;
+  assert.ok(r);
+  const levelUp = () => {
+    const id = w.nextId++;
+    w.drops.set(id, { id, pos: { ...p.pos }, kind: 'exp', amount: runNeed(r.level) + 1 });
+    p.hp = p.maxHp;
+    step(w, DT);
+  };
+  r.weapons[0].lv = WEAPON_MAX;
+  levelUp();
+  assert.ok(!r.choices.some((id) => id.startsWith('e:')), '짝 심법 없이 합이 나옴');
+  assert.ok(!r.choices.includes('w:dan'), '끝 단계 무공이 또 나옴');
+  pickUpgrade(w, p.id, 0);
+  r.passives.haste = 1;
+  levelUp();
+  assert.equal(r.choices[0], 'e:dan');
+  assert.equal(pickUpgrade(w, p.id, 0), true);
+  assert.deepEqual(r.weapons.filter((ws) => ws.id === 'dan2').map((ws) => ws.lv), [1]);
+  assert.ok(!r.weapons.some((ws) => ws.id === 'dan'));
+  for (let i = 0; i < 6; i++) {
+    levelUp();
+    assert.ok(!r.choices.some((id) => /dan/.test(id)), '합쳐진 무공이 다시 선택지에 나옴');
+    pickUpgrade(w, p.id, 0);
+  }
+});
+
+test('다시 뽑기: 정해진 횟수만 되고, 선택지가 없을 때는 되지 않는다', () => {
+  const w = createWorld(13, 0, true);
+  const p = addPlayer(w, 'hero', 'archer');
+  startStage(w, 1);
+  const r = p.run;
+  assert.ok(r);
+  assert.equal(rerollChoices(w, p.id), false, '선택지 없이 다시 뽑힘');
+  const id = w.nextId++;
+  w.drops.set(id, { id, pos: { ...p.pos }, kind: 'exp', amount: runNeed(1) + 1 });
+  step(w, DT);
+  assert.equal(r.choices.length, 3);
+  for (let i = 0; i < REROLLS; i++) {
+    assert.equal(rerollChoices(w, p.id), true);
+    assert.equal(new Set(r.choices).size, 3);
+  }
+  assert.equal(rerollChoices(w, p.id), false, '횟수를 넘겨 다시 뽑힘');
+  assert.equal(r.rerolls, 0);
 });
 
 test('싸움터: 시작 자리가 열려 있고 네 귀퉁이까지 걸어갈 수 있다', () => {

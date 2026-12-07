@@ -248,14 +248,26 @@ function renderLevelUp(): void {
   cards.textContent = '';
   run.choices.forEach((id, i) => {
     const d = describeChoice(id, run.weapons, run.passives);
-    const btn = node('button', '', 'card', cards);
+    const btn = node('button', '', 'card ' + d.kind, cards);
     node('i', d.tag, '', btn);
     node('b', d.title, '', btn);
+    if (d.max > 0) node('em', '●'.repeat(d.lv) + '○'.repeat(d.max - d.lv), '', btn);
     node('span', d.text, '', btn);
+    if (d.hint) node('small', d.hint, '', btn);
     node('kbd', String(i + 1), '', btn);
     btn.addEventListener('click', () => pick(i));
   });
+  const again = levelBox.querySelector('.reroll') as HTMLButtonElement;
+  again.textContent = `다시 뽑기 (R) · 남은 ${run.rerolls}번`;
+  again.disabled = run.rerolls <= 0 || run.choices[0].startsWith('x:');
 }
+
+function reroll(): void {
+  const run = client?.you?.run;
+  if (!client || !run || run.rerolls <= 0 || levelKey === '') return;
+  client.reroll();
+}
+(levelBox.querySelector('.reroll') as HTMLButtonElement).addEventListener('click', reroll);
 
 function pick(i: number): void {
   const run = client?.you?.run;
@@ -306,6 +318,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Digit1' || e.code === 'Numpad1') pick(0);
     if (e.code === 'Digit2' || e.code === 'Numpad2') pick(1);
     if (e.code === 'Digit3' || e.code === 'Numpad3') pick(2);
+    if (e.code === 'KeyR') reroll();
     if (e.code === 'Enter' || e.code === 'NumpadEnter') resultBox.style.display = 'none';
     if (e.code === 'KeyM') {
       hubOpen = !hubOpen;
@@ -935,7 +948,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const size = 54;
   const gap = 8;
   const items: { name: string; lv: string; color: string; cd?: number }[] = [
-    ...mine.weapons.map((w) => ({ name: WEAPONS[w.id].name, lv: `${w.lv}단`, color: CLASS_COLOR[me.cls] })),
+    ...mine.weapons.map((w) => ({ name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
     ...Object.keys(mine.passives).map((k) => ({ name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#9a90ad' })),
     { name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
   ];

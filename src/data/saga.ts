@@ -17,7 +17,16 @@ export type WStat = {
   explode: number; // 폭발 반경
   heal: number; // aura: 한 번 울릴 때 최대 체력의 0.5% x heal 회복
 };
-export type WeaponDef = { name: string; path: string; kind: WKind; desc: string; base: Partial<WStat>; up: Partial<WStat>[] };
+export type WeaponDef = {
+  name: string;
+  path: string;
+  kind: WKind;
+  desc: string;
+  base: Partial<WStat>;
+  up: Partial<WStat>[];
+  evolve?: { with: string; to: string }; // 끝 단계에서 이 심법을 지니고 있으면 합쳐져 to 가 된다
+  evolved?: boolean; // 합쳐진 무공. 단계가 없고 선택지에 바로 나오지 않는다.
+};
 
 export const WEAPON_MAX = 6;
 export const WEAPON_SLOTS = 4;
@@ -29,48 +38,69 @@ export const WEAPONS: Record<string, WeaponDef> = {
     name: '단절', path: '검로', kind: 'arc', desc: '가까운 적 쪽으로 한 칼 벤다',
     base: { cd: 0.9, mult: 1.2, range: 1.9, arcDeg: 120 },
     up: [{ mult: 0.3 }, { range: 0.3, arcDeg: 20 }, { mult: 0.3 }, { cd: -0.15 }, { mult: 0.5, arcDeg: 40 }],
+    evolve: { with: 'haste', to: 'dan2' },
   },
   hoe: {
     name: '회환', path: '검로', kind: 'arc', desc: '몸을 돌려 둘레를 모두 벤다',
     base: { cd: 3.2, mult: 1.5, range: 2.3, arcDeg: 360 },
     up: [{ mult: 0.3 }, { range: 0.4 }, { cd: -0.5 }, { mult: 0.4 }, { range: 0.5, cd: -0.4 }],
+    evolve: { with: 'area', to: 'hoe2' },
   },
   yuseong: {
     name: '유성', path: '궁로', kind: 'shot', desc: '가까운 적에게 화살 한 발',
     base: { cd: 0.75, mult: 1, range: 10, speed: 16, count: 1, spreadDeg: 8 },
     up: [{ mult: 0.25 }, { count: 1 }, { pierce: 1 }, { cd: -0.12 }, { count: 1, mult: 0.25 }],
+    evolve: { with: 'crit', to: 'yuseong2' },
   },
   sansi: {
     name: '산시', path: '궁로', kind: 'shot', desc: '부채꼴로 여러 발을 흩어 쏜다',
     base: { cd: 2.6, mult: 0.7, range: 8, speed: 14, count: 5, spreadDeg: 12 },
     up: [{ count: 2 }, { mult: 0.2 }, { cd: -0.4 }, { count: 2 }, { mult: 0.3, pierce: 1 }],
+    evolve: { with: 'speed', to: 'sansi2' },
   },
   gwantong: {
     name: '관통', path: '궁로', kind: 'shot', desc: '줄지어 선 적을 모두 꿰뚫는다',
     base: { cd: 3.5, mult: 2.4, range: 14, speed: 20, count: 1, spreadDeg: 10, pierce: 99 },
     up: [{ mult: 0.5 }, { cd: -0.5 }, { mult: 0.6 }, { count: 1 }, { cd: -0.6, mult: 0.6 }],
+    evolve: { with: 'might', to: 'gwantong2' },
   },
   yeongtan: {
     name: '영탄', path: '주로', kind: 'bomb', desc: '닿으면 작게 터지는 영력 덩이',
     base: { cd: 0.9, mult: 1, range: 9, speed: 11, count: 1, spreadDeg: 14, explode: 1.1 },
     up: [{ mult: 0.25 }, { explode: 0.3 }, { count: 1 }, { cd: -0.15 }, { mult: 0.3, explode: 0.3 }],
+    evolve: { with: 'exp', to: 'yeongtan2' },
   },
   pokbu: {
     name: '폭부', path: '주로', kind: 'bomb', desc: '크게 터지는 부적을 던진다',
     base: { cd: 3, mult: 2, range: 8, speed: 10, count: 1, spreadDeg: 18, explode: 2.2 },
     up: [{ mult: 0.4 }, { explode: 0.4 }, { count: 1 }, { cd: -0.5 }, { mult: 0.6, explode: 0.4 }],
+    evolve: { with: 'magnet', to: 'pokbu2' },
   },
   jeonghwa: {
     name: '정화진', path: '주로', kind: 'aura', desc: '발밑의 원이 적을 씻고 일행을 낫게 한다',
     base: { cd: 1, mult: 0.45, range: 2.4, heal: 1 },
     up: [{ range: 0.4 }, { mult: 0.15 }, { heal: 1 }, { range: 0.4 }, { mult: 0.25, cd: -0.2 }],
+    evolve: { with: 'vigor', to: 'jeonghwa2' },
   },
   gwebong: {
     name: '궤봉', path: '주로', kind: 'orbit', desc: '궤에서 나온 혼불이 둘레를 돈다',
     base: { mult: 0.7, range: 2, count: 2, speed: 3 },
     up: [{ count: 1 }, { mult: 0.2 }, { range: 0.4 }, { count: 1 }, { mult: 0.3, speed: 1 }],
+    evolve: { with: 'armor', to: 'gwebong2' },
   },
+  dan2: { name: '연환단절', path: '검로', kind: 'arc', desc: '쉬지 않고 넓게 벤다', evolved: true, up: [], base: { cd: 0.4, mult: 3.2, range: 2.8, arcDeg: 200 } },
+  hoe2: { name: '선풍회환', path: '검로', kind: 'arc', desc: '큰 회오리가 둘레를 쓸어 낸다', evolved: true, up: [], base: { cd: 1.3, mult: 4, range: 4.4, arcDeg: 360 } },
+  yuseong2: { name: '유성우', path: '궁로', kind: 'shot', desc: '꿰뚫는 화살 다섯 발을 잇달아 쏜다', evolved: true, up: [], base: { cd: 0.3, mult: 2, range: 11, speed: 18, count: 5, spreadDeg: 7, pierce: 3 } },
+  sansi2: { name: '만천산시', path: '궁로', kind: 'shot', desc: '사방으로 화살을 흩뿌린다', evolved: true, up: [], base: { cd: 1.3, mult: 1.9, range: 9, speed: 15, count: 18, spreadDeg: 20, pierce: 2 } },
+  gwantong2: { name: '파진관통', path: '궁로', kind: 'shot', desc: '진을 깨는 굵은 세 줄기', evolved: true, up: [], base: { cd: 1.4, mult: 6.5, range: 16, speed: 22, count: 3, spreadDeg: 12, pierce: 99 } },
+  yeongtan2: { name: '연쇄영탄', path: '주로', kind: 'bomb', desc: '크게 터지는 영력 덩이 넷', evolved: true, up: [], base: { cd: 0.42, mult: 2.4, range: 10, speed: 13, count: 4, spreadDeg: 16, explode: 2.2 } },
+  pokbu2: { name: '천뢰폭부', path: '주로', kind: 'bomb', desc: '벼락 같은 부적 넷이 넓게 터진다', evolved: true, up: [], base: { cd: 1.3, mult: 5.2, range: 9, speed: 12, count: 4, spreadDeg: 24, explode: 3.8 } },
+  jeonghwa2: { name: '대정화진', path: '주로', kind: 'aura', desc: '넓은 원이 쉬지 않고 씻고 낫게 한다', evolved: true, up: [], base: { cd: 0.5, mult: 1.3, range: 4.6, heal: 3 } },
+  gwebong2: { name: '혼불진', path: '주로', kind: 'orbit', desc: '혼불 여덟이 넓게 돈다', evolved: true, up: [], base: { mult: 2.2, range: 3.2, count: 8, speed: 5 } },
 };
+
+/** 판에서 한 번에 다시 뽑을 수 있는 횟수 */
+export const REROLLS = 2;
 
 /** 역할마다 들고 시작하는 무공 */
 export const STARTER: Record<ClassId, string> = { blade: 'dan', archer: 'yuseong', mystic: 'yeongtan' };
@@ -148,19 +178,29 @@ export function runMods(passives: Record<string, number>): RunMods {
 /** 판 안 레벨업에 필요한 경험 */
 export const runNeed = (level: number) => 30 + level * 24;
 
-/** 선택지 id("w:dan", "p:might", "x:gold", "x:heal") -> 화면 글 */
-export function describeChoice(id: string, weapons: { id: string; lv: number }[], passives: Record<string, number>): { title: string; tag: string; text: string } {
+export type ChoiceCard = { title: string; tag: string; text: string; hint: string; lv: number; max: number; kind: 'weapon' | 'passive' | 'evolve' | 'supply' };
+
+export function describeChoice(id: string, weapons: { id: string; lv: number }[], passives: Record<string, number>): ChoiceCard {
   const [kind, key] = id.split(':');
+  if (kind === 'e') {
+    const from = WEAPONS[key];
+    const to = WEAPONS[from.evolve?.to ?? key];
+    return { title: to.name, tag: `무공의 합 · ${from.name} + ${PASSIVES[from.evolve?.with ?? '']?.name ?? ''}`, text: to.desc, hint: '', lv: 0, max: 0, kind: 'evolve' };
+  }
   if (kind === 'w') {
     const lv = (weapons.find((w) => w.id === key)?.lv ?? 0) + 1;
     const def = WEAPONS[key];
-    return { title: def.name, tag: lv === 1 ? `새 무공 · ${def.path}` : `${def.path} · ${lv}단계`, text: weaponUpText(key, lv) };
+    const ev = def.evolve;
+    const hint = ev ? `끝 단계에서 ${PASSIVES[ev.with].name}${passives[ev.with] ? '(지님)' : ''}와 합쳐 ${WEAPONS[ev.to].name}` : '';
+    return { title: def.name, tag: lv === 1 ? `새 무공 · ${def.path}` : def.path, text: weaponUpText(key, lv), hint, lv, max: WEAPON_MAX, kind: 'weapon' };
   }
   if (kind === 'p') {
     const lv = (passives[key] ?? 0) + 1;
-    return { title: PASSIVES[key].name, tag: lv === 1 ? '새 심법' : `심법 · ${lv}단계`, text: PASSIVES[key].desc };
+    const pair = Object.values(WEAPONS).find((w) => w.evolve?.with === key);
+    return { title: PASSIVES[key].name, tag: lv === 1 ? '새 심법' : '심법', text: PASSIVES[key].desc, hint: pair ? `${pair.name}의 합에 든다` : '', lv, max: PASSIVE_MAX, kind: 'passive' };
   }
-  return key === 'gold' ? { title: '금화', tag: '보급', text: '금화를 얻는다' } : { title: '숨 고르기', tag: '보급', text: '체력을 30% 회복한다' };
+  const supply = { hint: '', lv: 0, max: 0, kind: 'supply' as const };
+  return key === 'gold' ? { title: '금화', tag: '보급', text: '금화를 얻는다', ...supply } : { title: '숨 고르기', tag: '보급', text: '체력을 30% 회복한다', ...supply };
 }
 
 // ───────────────────────── 열 편 (판) ─────────────────────────

@@ -2,7 +2,7 @@
 // 무공은 저절로 나가고, 조작은 이동과 보법(회피)뿐이다. 판 안에서 오른 레벨은 판이 끝나면 사라지고,
 // 수련 경험, 금화, 장비, 깬 편만 들고 나간다. world.ts 와 같이 서버만 실행하는 순수 로직이다.
 import { MONSTERS, rollItem } from '../data/content.ts';
-import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../data/saga.ts';
+import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../data/saga.ts';
 import type { RunMods } from '../data/saga.ts';
 import { isWall, moveCircle } from './map.ts';
 import type { ClassId, Drop, Monster, Player, Vec } from './types.ts';
@@ -37,7 +37,7 @@ export function unlockedStage(w: World): number {
 }
 
 export function initRun(p: Player): void {
-  p.run = { level: 1, exp: 0, weapons: [{ id: STARTER[p.cls], lv: 1, cd: 0.6 }], passives: {}, choices: [], queued: 0, gold: 0, kills: 0, dash: 0, invuln: 1.5 };
+  p.run = { level: 1, exp: 0, weapons: [{ id: STARTER[p.cls], lv: 1, cd: 0.6 }], passives: {}, choices: [], queued: 0, rerolls: REROLLS, gold: 0, kills: 0, dash: 0, invuln: 1.5 };
   p.alive = true;
 }
 
@@ -101,18 +101,30 @@ export function abortRun(w: World): void {
 function rollChoices(w: World, p: Player): void {
   const r = p.run;
   if (!r) return;
-  const opts: string[] = [];
+  // 무게: 이미 키우는 것 3, 제 길의 새 무공과 합에 드는 심법 2, 나머지 1. 키우던 것을 끝까지 올리기 쉽게 한다.
+  const opts: { id: string; weight: number }[] = [];
+  r.choices = [];
+  const path = WEAPONS[STARTER[p.cls]].path;
   for (const id of Object.keys(WEAPONS)) {
+    const def = WEAPONS[id];
+    if (def.evolved || r.weapons.some((ws) => ws.id === def.evolve?.to)) continue; // 이미 합친 무공의 아래 것은 다시 나오지 않는다
     const own = r.weapons.find((ws) => ws.id === id);
-    if (own ? own.lv < WEAPON_MAX : r.weapons.length < WEAPON_SLOTS) opts.push('w:' + id);
+    if (own && own.lv >= WEAPON_MAX && def.evolve && r.passives[def.evolve.with]) r.choices.push('e:' + id); // 합은 될 때 반드시 나온다
+    else if (own ? own.lv < WEAPON_MAX : r.weapons.length < WEAPON_SLOTS) opts.push({ id: 'w:' + id, weight: own ? 3 : def.path === path ? 2 : 1 });
   }
   const owned = Object.keys(r.passives).length;
   for (const id of Object.keys(PASSIVES)) {
     const lv = r.passives[id] ?? 0;
-    if (lv > 0 ? lv < PASSIVE_MAX : owned < PASSIVE_SLOTS) opts.push('p:' + id);
+    const pairs = r.weapons.some((ws) => WEAPONS[ws.id].evolve?.with === id);
+    if (lv > 0 ? lv < PASSIVE_MAX : owned < PASSIVE_SLOTS) opts.push({ id: 'p:' + id, weight: lv > 0 ? 3 : pairs ? 2 : 1 });
   }
-  r.choices = [];
-  while (r.choices.length < 3 && opts.length) r.choices.push(opts.splice(w.rng.int(0, opts.length - 1), 1)[0]);
+  r.choices.length = Math.min(r.choices.length, 3);
+  while (r.choices.length < 3 && opts.length) {
+    let roll = w.rng.next() * opts.reduce((sum, o) => sum + o.weight, 0);
+    let i = 0;
+    while (i < opts.length - 1 && roll >= opts[i].weight) roll -= opts[i++].weight;
+    r.choices.push(opts.splice(i, 1)[0].id);
+  }
   if (r.choices.length === 0) r.choices = ['x:gold', 'x:heal'];
 }
 
@@ -141,7 +153,16 @@ export function pickUpgrade(w: World, pid: number, i: number): boolean {
   if (!p || !r || !w.run || i < 0 || i >= r.choices.length) return false;
   const [kind, key] = r.choices[i].split(':');
   r.choices = [];
-  if (kind === 'w') {
+  if (kind === 'e') {
+    const own = r.weapons.find((ws) => ws.id === key);
+    const to = WEAPONS[key].evolve?.to;
+    if (own && to) {
+      own.id = to;
+      own.lv = 1;
+      own.cd = 0;
+      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 4, c: CLASS_FX[p.cls] });
+    }
+  } else if (kind === 'w') {
     const own = r.weapons.find((ws) => ws.id === key);
     if (own) own.lv++;
     else r.weapons.push({ id: key, lv: 1, cd: 0 });
@@ -161,6 +182,16 @@ export function pickUpgrade(w: World, pid: number, i: number): boolean {
     r.queued--;
     rollChoices(w, p);
   }
+  return true;
+}
+
+/** 펴 놓은 선택지를 버리고 다시 뽑는다 */
+export function rerollChoices(w: World, pid: number): boolean {
+  const p = w.players.get(pid);
+  const r = p?.run;
+  if (!p || !r || r.rerolls <= 0 || r.choices.length === 0 || r.choices[0].startsWith('x:')) return false;
+  r.rerolls--;
+  rollChoices(w, p);
   return true;
 }
 

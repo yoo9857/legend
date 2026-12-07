@@ -756,6 +756,7 @@ export function privateView(p: Player) {
           weapons: p.run.weapons.map((ws) => ({ id: ws.id, lv: ws.lv })),
           passives: p.run.passives,
           choices: p.run.choices,
+          rerolls: p.run.rerolls,
           gold: p.run.gold,
           kills: p.run.kills,
         }

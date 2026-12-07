@@ -72,6 +72,10 @@ export class GameClient {
     this.send({ t: 'pick', i });
   }
 
+  reroll(): void {
+    this.send({ t: 'reroll' });
+  }
+
   forge(): void {
     this.send({ t: 'forge' });
   }
