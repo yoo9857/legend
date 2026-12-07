@@ -19,6 +19,8 @@ const FALLBACK_ROWS = [
   { dy: 44, h: 5 },
 ];
 const CLEAR_ALPHA = 60;
+const SHADE_RGB = '6,3,2';
+const FRAME_SHADOW = { color: 'rgba(0,0,0,0.85)', blur: 9, dy: 2 };
 
 export function preloadUiArt(): void {
   preloadIcons('frame', Object.values(SLOT_FRAME));
@@ -71,6 +73,28 @@ function holesOf(img: HTMLImageElement): Rect[] {
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+export function shadeBehind(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, strength = 0.7): void {
+  const rx = w / 2;
+  ctx.save();
+  ctx.translate(x + rx, y + h / 2);
+  ctx.scale(1, h / w);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.45, 0, 0, rx);
+  g.addColorStop(0, `rgba(${SHADE_RGB},${strength})`);
+  g.addColorStop(1, `rgba(${SHADE_RGB},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(-rx, -rx, w, w);
+  ctx.restore();
+}
+
+function withShadow(ctx: CanvasRenderingContext2D, draw: () => void): void {
+  ctx.save();
+  ctx.shadowColor = FRAME_SHADOW.color;
+  ctx.shadowBlur = FRAME_SHADOW.blur;
+  ctx.shadowOffsetY = FRAME_SHADOW.dy;
+  draw();
+  ctx.restore();
+}
+
 export function drawFill(ctx: CanvasRenderingContext2D, fill: Fill, r: Rect, ratio: number): void {
   ctx.fillStyle = 'rgba(8,6,10,0.85)';
   ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -97,8 +121,11 @@ export function framedBar(ctx: CanvasRenderingContext2D, frame: 'bar' | 'boss', 
   }
   const k = w / hole.w;
   const r = { x, y: y + (h - hole.h * k) / 2, w, h: hole.h * k };
+  const left = x - hole.x * k;
+  const top = r.y - hole.y * k;
+  if (frame === 'boss') shadeBehind(ctx, left - 40, top - 24, img.naturalWidth * k + 80, img.naturalHeight * k + 48, 0.8);
   drawFill(ctx, fill, r, ratio);
-  ctx.drawImage(img, x - hole.x * k, r.y - hole.y * k, img.naturalWidth * k, img.naturalHeight * k);
+  withShadow(ctx, () => ctx.drawImage(img, left, top, img.naturalWidth * k, img.naturalHeight * k));
   return r;
 }
 
@@ -117,9 +144,10 @@ export function drawVitals(ctx: CanvasRenderingContext2D, x: number, y: number, 
     return { rows, bottom: last.y + last.h };
   }
   const k = w / img.naturalWidth;
+  shadeBehind(ctx, x - 40, y - 46, w + 80, img.naturalHeight * k + 92, 0.8);
   const rows = holes.slice(0, ratios.length).map((hole) => ({ x: x + hole.x * k, y: y + hole.y * k, w: hole.w * k, h: hole.h * k }));
   rows.forEach((r, i) => drawFill(ctx, fills[i], r, ratios[i]));
-  ctx.drawImage(img, x, y, w, img.naturalHeight * k);
+  withShadow(ctx, () => ctx.drawImage(img, x, y, w, img.naturalHeight * k));
   return { rows, bottom: y + img.naturalHeight * k };
 }
 
@@ -133,7 +161,7 @@ export function drawSlot(ctx: CanvasRenderingContext2D, kind: SlotKind, x: numbe
   ctx.fillStyle = 'rgba(16,13,23,0.92)';
   ctx.fillRect(r.x, r.y, r.w, r.h);
   if (pic) ctx.drawImage(pic, r.x - 1, r.y - 1, r.w + 2, r.h + 2);
-  ctx.drawImage(frame, x, y, size, size);
+  withShadow(ctx, () => ctx.drawImage(frame, x, y, size, size));
   return r;
 }
 
@@ -150,7 +178,7 @@ export function drawMinimapFrame(ctx: CanvasRenderingContext2D, x: number, y: nu
   const img = loadedIcon('panel', 'minimap');
   if (!img) return false;
   const ins = minimapInsets(w, h);
-  ctx.drawImage(img, x - ins.l, y - ins.t, w + ins.l + ins.r, h + ins.t + ins.b);
+  withShadow(ctx, () => ctx.drawImage(img, x - ins.l, y - ins.t, w + ins.l + ins.r, h + ins.t + ins.b));
   return true;
 }
 
@@ -158,7 +186,7 @@ export function drawPlaque(ctx: CanvasRenderingContext2D, id: 'title' | 'toast',
   const img = loadedIcon('plaque', id);
   if (!img) return false;
   const h = (img.naturalHeight * w) / img.naturalWidth;
-  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  withShadow(ctx, () => ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h));
   return true;
 }
 

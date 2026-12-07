@@ -17,7 +17,7 @@ import type { Snapshot } from '../sim/world.ts';
 import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawImageSprite, drawWall, edgeWalls, figureHeight, hasOwnImage, isoX, isoY, loadSprites, unIso } from './sprites.ts';
 import type { IsoFloor } from './sprites.ts';
 import { GROUND_MINI_COLOR, drawEnvGround, envSprites } from './env.ts';
-import { drawDrop, drawFill, drawHudIcon, drawMinimapFrame, drawPlaque, drawSlot, drawVitals, framedBar, minimapInsets, preloadUiArt } from './ui-art.ts';
+import { drawDrop, drawFill, drawHudIcon, drawMinimapFrame, drawPlaque, drawSlot, drawVitals, framedBar, minimapInsets, preloadUiArt, shadeBehind } from './ui-art.ts';
 import type { SlotKind } from './ui-art.ts';
 
 const TICK_MS = 50;
@@ -686,6 +686,7 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
 
   drawSagaHud(now, snap, W, H);
 
+  shadeBehind(ctx, -60, -26, 290, 52 + snap.players.length * 34, 0.6);
   snap.players.forEach((p, i) => {
     const y = 26 + i * 34;
     text(`${p.name}  Lv ${p.level}${p.alive ? '' : '  (쓰러짐)'}`, 20, y, 13, CLASS_COLOR[p.cls]);
@@ -696,6 +697,7 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
     const ins = minimapInsets(miniCanvas.width, miniCanvas.height);
     const mx = W - miniCanvas.width - 16 - ins.r;
     const my = 16 + ins.t;
+    shadeBehind(ctx, mx - ins.l - 30, my - ins.t - 30, miniCanvas.width + ins.l + ins.r + 60, miniCanvas.height + ins.t + ins.b + 60, 0.6);
     ctx.drawImage(miniCanvas, mx, my);
     if (!drawMinimapFrame(ctx, mx, my, miniCanvas.width, miniCanvas.height)) {
       ctx.strokeStyle = '#4a4058';
@@ -739,6 +741,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const mine = you.run;
   if (!run || !mine) {
     const zone = curr?.snap && client?.map ? zoneAt(client.map, me.x, me.y) : undefined;
+    shadeBehind(ctx, W / 2 - 300, -40, 600, 170, 0.78);
     drawPlaque(ctx, 'title', W / 2, 20, 320);
     text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
     text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#d8ccb4', 'center');
@@ -748,11 +751,12 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const st = STAGES[run.stage];
 
   drawFill(ctx, 'mp', { x: 0, y: 0, w: W, h: 8 }, mine.exp / mine.need);
-  text(`판 레벨 ${mine.level}`, W / 2, 26, 13, '#bff3ff', 'center');
 
   const left = Math.max(0, st.duration - run.time);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  shadeBehind(ctx, W / 2 - 240, -30, 480, 170, 0.78);
   drawPlaque(ctx, 'title', W / 2, 42, 240);
+  text(`판 레벨 ${mine.level}`, W / 2, 24, 12, '#bff3ff', 'center');
   text(`${run.stage}편 · ${st.place}`, W / 2, 50, 15, '#f0d48a', 'center');
   if (!run.boss) {
     ctx.font = `bold 30px ${FONT}`;
@@ -781,6 +785,8 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     { id: 'dash', group: 'hud', kind: 'dash', name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
   ];
   const x0 = W / 2 - (items.length * (size + gap) - gap) / 2;
+  const rowW = items.length * (size + gap) - gap;
+  shadeBehind(ctx, x0 - 70, H - size - 56, rowW + 140, size + 96, 0.78);
   items.forEach((it, i) => {
     const x = x0 + i * (size + gap);
     const y = H - size - 16;
