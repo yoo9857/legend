@@ -1,5 +1,5 @@
 import { Rng } from '../shared/rng.ts';
-import { CLASSES, MONSTERS, SKILLS, guardianOf, rollItem, spawnTable } from '../data/content.ts';
+import { CLASSES, MONSTERS, RULES, SKILLS, guardianOf, rollItem, spawnTable } from '../data/content.ts';
 import type { ActionDef } from '../data/content.ts';
 import { buildFloorMap, findPath, isWall, lineOfSight, moveCircle, roomCenter } from './map.ts';
 import type { GameMap } from './map.ts';
@@ -13,8 +13,8 @@ export const PLAYER_R = 0.35;
 const RESPAWN = 5;
 const LEASH = 24;
 const SHARE_RANGE = 18;
-export const BAG_MAX = 24;
-export const PICK_TIMEOUT = 20;
+export const BAG_MAX = RULES.bag_max;
+export const PICK_TIMEOUT = RULES.pick_timeout;
 const PICKUP_RANGE = 0.9;
 const EXIT_RANGE = 2.5;
 
@@ -37,7 +37,7 @@ export type World = {
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const tier = (w: World) => Math.max(1, w.floor);
-export const expNeed = (level: number) => Math.floor(40 * Math.pow(level, 1.5));
+export const expNeed = (level: number) => Math.floor(RULES.exp_need_base * Math.pow(level, RULES.exp_need_power));
 export const NO_INPUT: Input = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, skill: 0 };
 
 export function createWorld(seed: number, startFloor = 1, saga = false): World {
@@ -113,7 +113,7 @@ export function spawnMonster(w: World, type: string, pos: Vec, guardian: boolean
   const party = Math.max(1, w.players.size);
   const st = w.run ? STAGES[w.run.stage] : undefined;
   const hp = st && w.run
-    ? Math.round(d.hp * st.hp * (1 + 0.6 * Math.min(1, w.run.time / st.duration)) * (1 + 0.25 * (party - 1)))
+    ? Math.round(d.hp * st.hp * (1 + RULES.time_hp_ramp * Math.min(1, w.run.time / st.duration)) * (1 + RULES.party_hp * (party - 1)))
     : Math.round(d.hp * (1 + 0.15 * (tier(w) - 1)) * (1 + 0.5 * (party - 1)));
   const m: Monster = {
     id: w.nextId++,
@@ -228,8 +228,8 @@ export function resetTree(w: World, pid: number): boolean {
 }
 
 export const forgeTier = (cleared: number) => Math.min(10, cleared + 1);
-export const forgeCost = (cleared: number) => 30 + 25 * forgeTier(cleared);
-export const sellPrice = (it: { ilvl: number; rarity: number }) => 4 + Math.round(it.ilvl * 3 * (1 + it.rarity));
+export const forgeCost = (cleared: number) => RULES.forge_base + RULES.forge_per_tier * forgeTier(cleared);
+export const sellPrice = (it: { ilvl: number; rarity: number }) => RULES.sell_base + Math.round(it.ilvl * RULES.sell_per_ilvl * (1 + it.rarity));
 
 export function forgeItem(w: World, pid: number): boolean {
   const p = w.players.get(pid);
@@ -264,12 +264,12 @@ export function recompute(p: Player): void {
     def += it.def;
     for (const k of Object.keys(it.stats) as StatKey[]) s[k] += it.stats[k] ?? 0;
   }
-  p.maxHp = 60 + s.vigor * 10 + p.level * 6;
-  p.maxMp = 20 + s.mind * 6;
-  p.atk = 4 + atk + s[CLASSES[p.cls].main] * 1.5;
-  p.def = def + s.vigor * 0.4;
-  p.speed = 4 + Math.min(2, s.agility * 0.03);
-  p.crit = Math.min(0.5, 0.05 + s.agility * 0.005);
+  p.maxHp = RULES.hp_base + s.vigor * RULES.hp_per_vigor + p.level * RULES.hp_per_level;
+  p.maxMp = RULES.mp_base + s.mind * RULES.mp_per_mind;
+  p.atk = RULES.atk_base + atk + s[CLASSES[p.cls].main] * RULES.atk_per_main;
+  p.def = def + s.vigor * RULES.def_per_vigor;
+  p.speed = RULES.speed_base + Math.min(RULES.speed_bonus_max, s.agility * RULES.speed_per_agility);
+  p.crit = Math.min(RULES.crit_max, RULES.crit_base + s.agility * RULES.crit_per_agility);
   if (p.run) {
     const m = runMods(p.run);
     p.maxHp = Math.round(p.maxHp * m.hp);
@@ -308,7 +308,7 @@ export function gainExp(w: World, p: Player, amount: number): void {
   while (p.exp >= expNeed(p.level)) {
     p.exp -= expNeed(p.level);
     p.level++;
-    p.statPoints += 2;
+    p.statPoints += RULES.stat_points_per_level;
     const g = CLASSES[p.cls].growth;
     for (const k of Object.keys(g) as StatKey[]) p.base[k] += g[k];
     recompute(p);
@@ -407,7 +407,7 @@ function tryAction(w: World, p: Player, slot: number): boolean {
 
 function rollDamage(w: World, atk: number, mult: number, def: number, crit: boolean): number {
   const raw = atk * mult * (0.9 + w.rng.next() * 0.2) - def * 0.5;
-  return Math.max(1, Math.round(raw * (crit ? 1.5 : 1)));
+  return Math.max(1, Math.round(raw * (crit ? RULES.crit_mult : 1)));
 }
 
 export function hitMonster(w: World, m: Monster, atk: number, mult: number, critChance: number, by: number): void {
@@ -428,7 +428,7 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
   let amount = rollDamage(w, atk, mult, p.def, false);
   if (p.run) {
     if (p.run.invuln > 0) return;
-    p.run.invuln = 0.4;
+    p.run.invuln = RULES.hit_invuln;
     amount = Math.max(1, Math.round(amount * runMods(p.run).armor));
   }
   p.hp -= amount;
@@ -444,7 +444,7 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
   if (p.hp <= 0) {
     p.hp = 0;
     p.alive = false;
-    p.respawn = p.run ? 12 : RESPAWN;
+    p.respawn = p.run ? RULES.run_respawn : RESPAWN;
     w.stats.deaths++;
     w.events.push({ e: 'die', id: p.id });
   }

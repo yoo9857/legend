@@ -1,5 +1,6 @@
 import type { Rng } from '../shared/rng.ts';
 import type { ClassId, Item, Slot, StatKey, Stats } from '../sim/types.ts';
+import { BOSS_SKILLS, CLASS_ROWS, ITEM_BASES, MONSTERS, MONSTER_INFO, RARITIES, RULES } from './generated.ts';
 
 export type ActionDef = {
   name: string;
@@ -25,32 +26,14 @@ export type ClassDef = {
   skills: [string, string];
 };
 
-export const CLASSES: Record<ClassId, ClassDef> = {
-  blade: {
-    name: '검객',
-    main: 'might',
-    base: { might: 8, vigor: 8, mind: 2, agility: 4 },
-    growth: { might: 2, vigor: 2, mind: 0, agility: 1 },
-    attack: { name: '베기', kind: 'arc', cooldown: 0.45, mp: 0, mult: 1, range: 1.5, arcDeg: 110 },
-    skills: ['whirl', 'rush'],
-  },
-  archer: {
-    name: '궁사',
-    main: 'agility',
-    base: { might: 4, vigor: 5, mind: 3, agility: 9 },
-    growth: { might: 1, vigor: 1, mind: 0, agility: 3 },
-    attack: { name: '사격', kind: 'projectile', cooldown: 0.55, mp: 0, mult: 0.85, range: 9, speed: 16 },
-    skills: ['volley', 'pierce'],
-  },
-  mystic: {
-    name: '술사',
-    main: 'mind',
-    base: { might: 2, vigor: 5, mind: 10, agility: 4 },
-    growth: { might: 0, vigor: 1, mind: 3, agility: 1 },
-    attack: { name: '영력탄', kind: 'projectile', cooldown: 0.6, mp: 0, mult: 0.8, range: 8, speed: 11 },
-    skills: ['talisman', 'sanctuary'],
-  },
+const CLASSIC_ACTIONS: Record<ClassId, Pick<ClassDef, 'attack' | 'skills'>> = {
+  blade: { attack: { name: '베기', kind: 'arc', cooldown: 0.45, mp: 0, mult: 1, range: 1.5, arcDeg: 110 }, skills: ['whirl', 'rush'] },
+  archer: { attack: { name: '사격', kind: 'projectile', cooldown: 0.55, mp: 0, mult: 0.85, range: 9, speed: 16 }, skills: ['volley', 'pierce'] },
+  mystic: { attack: { name: '영력탄', kind: 'projectile', cooldown: 0.6, mp: 0, mult: 0.8, range: 8, speed: 11 }, skills: ['talisman', 'sanctuary'] },
 };
+
+const classDef = (id: ClassId): ClassDef => ({ name: CLASS_ROWS[id].name, main: CLASS_ROWS[id].main, base: CLASS_ROWS[id].base, growth: CLASS_ROWS[id].growth, ...CLASSIC_ACTIONS[id] });
+export const CLASSES: Record<ClassId, ClassDef> = { blade: classDef('blade'), archer: classDef('archer'), mystic: classDef('mystic') };
 
 export const SKILLS: Record<string, ActionDef> = {
   whirl: { name: '회전베기', kind: 'arc', cooldown: 4, mp: 8, mult: 1.6, range: 2, arcDeg: 360 },
@@ -81,24 +64,12 @@ export type MonsterDef = {
 };
 export type BossPattern = 'slam' | 'burst' | 'summon' | 'charge';
 
-export const MONSTERS: Record<string, MonsterDef> = {
-  imp: { name: '잡귀', hp: 30, atk: 7, def: 1, speed: 3.2, radius: 0.35, aggro: 7, range: 1, windup: 0.35, cooldown: 1, exp: 8 },
-  hound: { name: '불개', hp: 20, atk: 6, def: 0, speed: 4.6, radius: 0.3, aggro: 8, range: 0.9, windup: 0.25, cooldown: 0.8, exp: 10 },
-  wraith: { name: '원귀', hp: 22, atk: 9, def: 0, speed: 2.6, radius: 0.35, aggro: 9, range: 6.5, windup: 0.5, cooldown: 1.6, exp: 12, shot: 8 },
-  ogre: { name: '두억시니', hp: 160, atk: 14, def: 4, speed: 2.4, radius: 0.6, aggro: 9, range: 1.4, windup: 0.6, cooldown: 1.4, exp: 60 },
-  serpent: { name: '이무기', hp: 600, atk: 22, def: 6, speed: 2.8, radius: 0.8, aggro: 11, range: 1.8, windup: 0.7, cooldown: 1.2, exp: 300 },
-  b_ogre: { name: '큰 두억시니', hp: 900, atk: 16, def: 4, speed: 2.6, radius: 0.8, aggro: 99, range: 2, windup: 0.7, cooldown: 1.6, exp: 400, look: 'ogre', scale: 1.35, patterns: ['slam', 'summon'] },
-  b_serpent: { name: '등룡곡의 이무기', hp: 1020, atk: 17, def: 5, speed: 3, radius: 0.9, aggro: 99, range: 2.2, windup: 0.7, cooldown: 1.5, exp: 500, look: 'serpent', scale: 1.3, patterns: ['charge', 'burst'] },
-  seolsan: { name: '설산마', hp: 1140, atk: 17, def: 5, speed: 2.7, radius: 0.9, aggro: 99, range: 2.4, windup: 0.75, cooldown: 1.5, exp: 600, look: 'ogre', scale: 1.5, hue: 150, patterns: ['slam', 'burst', 'slam', 'summon'] },
-  galgi: { name: '갈기수', hp: 1080, atk: 17, def: 4, speed: 3.6, radius: 0.85, aggro: 99, range: 2, windup: 0.6, cooldown: 1.3, exp: 700, look: 'hound', scale: 2.6, hue: 60, patterns: ['charge', 'charge', 'summon'] },
-  gapryong: { name: '갑룡수', hp: 780, atk: 17, def: 7, speed: 2.9, radius: 0.95, aggro: 99, range: 2.4, windup: 0.7, cooldown: 1.5, exp: 700, look: 'serpent', scale: 1.5, hue: 40, patterns: ['slam', 'charge', 'burst'] },
-  daewangho: { name: '대왕호', hp: 1200, atk: 18, def: 5, speed: 3.9, radius: 0.9, aggro: 99, range: 2.2, windup: 0.55, cooldown: 1.2, exp: 900, look: 'hound', scale: 3, hue: 200, patterns: ['charge', 'slam', 'charge', 'burst'] },
-  suho: { name: '수호마장', hp: 780, atk: 17, def: 8, speed: 2.5, radius: 0.9, aggro: 99, range: 2.3, windup: 0.75, cooldown: 1.6, exp: 800, look: 'ogre', scale: 1.4, hue: 220, patterns: ['slam', 'slam', 'burst'] },
-  jeoksal: { name: '적살마', hp: 1260, atk: 18, def: 5, speed: 3, radius: 0.85, aggro: 99, range: 2.4, windup: 0.65, cooldown: 1.3, exp: 1100, look: 'wraith', scale: 2, hue: 130, patterns: ['burst', 'charge', 'summon', 'slam'] },
-  seogok: { name: '서곡마군', hp: 900, atk: 17, def: 5, speed: 2.9, radius: 0.85, aggro: 99, range: 2.2, windup: 0.65, cooldown: 1.4, exp: 1000, look: 'wraith', scale: 1.8, hue: 60, patterns: ['burst', 'summon', 'burst', 'charge'] },
-  dongak: { name: '동악마군', hp: 960, atk: 18, def: 7, speed: 2.8, radius: 0.9, aggro: 99, range: 2.4, windup: 0.7, cooldown: 1.4, exp: 1000, look: 'ogre', scale: 1.6, hue: 280, patterns: ['slam', 'charge', 'slam', 'burst'] },
-  heukcheon: { name: '흑천마존', hp: 1680, atk: 19, def: 7, speed: 3.2, radius: 0.95, aggro: 99, range: 2.6, windup: 0.6, cooldown: 1.1, exp: 2000, look: 'ogre', scale: 1.9, hue: 250, patterns: ['slam', 'burst', 'charge', 'summon', 'charge', 'burst'] },
-};
+export type BossSkill = { name: string; windup?: number; mult: number; count: number; speed: number; reach: number; rest?: number; desc: string };
+export type MonsterInfo = { group: string; grade: string; exorcism: string; note: string };
+export type ItemBase = { id: string; slot: Slot; name: string; group: string; atk: number; atkPer: number; def: number; defPer: number; options: number };
+export type Rarity = { name: string; prefix: string; chance: number; power: number; options: number; color: string };
+
+export { BOSS_SKILLS, ITEM_BASES, MONSTERS, MONSTER_INFO, RARITIES, RULES };
 
 export function spawnTable(floor: number): string[] {
   const table = ['imp', 'imp', 'hound'];
@@ -111,33 +82,37 @@ export function guardianOf(floor: number): string {
   return floor % 3 === 0 ? 'serpent' : 'ogre';
 }
 
-const RARITY = ['', '정련된 ', '신령한 ', '전설의 '];
-const BASE_NAME: Record<Slot, string[]> = {
-  weapon: ['무구', '법구'],
-  armor: ['도포', '갑주'],
-  charm: ['부적', '염주'],
-};
 const STAT_KEYS: StatKey[] = ['might', 'vigor', 'mind', 'agility'];
+const SLOTS: Slot[] = ['weapon', 'armor', 'charm'];
+
+function rollRarity(roll: number): number {
+  let left = roll;
+  for (let i = 0; i < RARITIES.length; i++) {
+    left -= RARITIES[i].chance;
+    if (left < 0) return i;
+  }
+  return RARITIES.length - 1;
+}
 
 export function rollItem(rng: Rng, id: number, ilvl: number, minRarity = 0): Item {
-  const r = rng.next();
-  const rarity = Math.max(minRarity, r < 0.6 ? 0 : r < 0.87 ? 1 : r < 0.97 ? 2 : 3);
-  const slot = rng.pick<Slot>(['weapon', 'armor', 'charm']);
-  const power = ilvl * (1 + 0.35 * rarity);
+  const rarity = Math.max(minRarity, rollRarity(rng.next()));
+  const slot = rng.pick(SLOTS);
+  const base = rng.pick(ITEM_BASES.filter((b) => b.slot === slot));
+  const grade = RARITIES[rarity];
+  const power = ilvl * grade.power;
   const stats: Partial<Stats> = {};
-  const options = rarity + (slot === 'charm' ? 1 : 0);
-  for (let i = 0; i < options; i++) {
+  for (let i = 0; i < grade.options + base.options; i++) {
     const key = rng.pick(STAT_KEYS);
     stats[key] = (stats[key] ?? 0) + rng.int(1, 1 + Math.ceil(ilvl / 2));
   }
   return {
     id,
-    name: RARITY[rarity] + rng.pick(BASE_NAME[slot]),
+    name: grade.prefix + base.name,
     slot,
     rarity,
     ilvl,
-    atk: slot === 'weapon' ? Math.round(3 + power * 2) : 0,
-    def: slot === 'armor' ? Math.round(2 + power * 1.5) : 0,
+    atk: base.atkPer > 0 ? Math.round(base.atk + power * base.atkPer) : 0,
+    def: base.defPer > 0 ? Math.round(base.def + power * base.defPer) : 0,
     stats,
   };
 }

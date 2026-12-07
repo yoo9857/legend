@@ -1,4 +1,4 @@
-import { MONSTERS, rollItem } from '../data/content.ts';
+import { BOSS_SKILLS, MONSTERS, RULES, rollItem } from '../data/content.ts';
 import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../data/saga.ts';
 import type { RunMods } from '../data/saga.ts';
 import { SECOND_WEAPON, treeMods } from '../data/tree.ts';
@@ -20,9 +20,9 @@ export type Run = {
 };
 
 const CLASS_FX: Record<ClassId, number> = { blade: 0, archer: 1, mystic: 2 };
-const DASH_CD = 4;
-const DASH_LEN = 3.6;
-const MAX_GEMS = 220;
+const DASH_CD = RULES.dash_cd;
+const DASH_LEN = RULES.dash_len;
+const MAX_GEMS = RULES.max_gems;
 const FAR = 30;
 
 export function unlockedStage(w: World): number {
@@ -57,7 +57,7 @@ export function endRun(w: World, win: boolean): void {
   const run = w.run;
   if (!run) return;
   const st = STAGES[run.stage];
-  const frac = win ? 1 : Math.min(1, run.time / st.duration) * 0.4;
+  const frac = win ? 1 : Math.min(1, run.time / st.duration) * RULES.lose_exp_frac;
   for (const p of w.players.values()) {
     const r = p.run;
     p.run = undefined;
@@ -72,7 +72,7 @@ export function endRun(w: World, win: boolean): void {
       const first = p.cleared < run.stage;
       p.cleared = Math.max(p.cleared, run.stage);
       if (p.bag.length < BAG_MAX) {
-        const it = rollItem(w.rng, w.nextId++, run.stage, first ? 2 : 1);
+        const it = rollItem(w.rng, w.nextId++, run.stage, first ? RULES.first_clear_rarity : RULES.clear_rarity);
         p.bag.push(it);
         item = it.name;
       }
@@ -168,7 +168,7 @@ export function pickUpgrade(w: World, pid: number, i: number): boolean {
     p.gold += g;
     r.gold += g;
   } else if (p.alive) {
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * RULES.potion_heal);
   }
   if (r.queued > 0) {
     r.queued--;
@@ -308,7 +308,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
   r.invuln = Math.max(0, r.invuln - dt);
   r.dash = Math.max(0, r.dash - dt);
   p.cd[2] = r.dash;
-  p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (0.003 + mods.regen) * dt);
+  p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (RULES.run_regen + mods.regen) * dt);
 
   const inp = p.input;
   const ml = Math.hypot(inp.mx, inp.my);
@@ -320,7 +320,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
 
   if (inp.skill === 2 && r.dash <= 0) {
     r.dash = DASH_CD - r.tree.dashCd;
-    r.invuln = Math.max(r.invuln, 0.5);
+    r.invuln = Math.max(r.invuln, RULES.dash_invuln);
     const dir = { ...p.facing };
     const from = { ...p.pos };
     const hit = new Set<number>();
@@ -330,7 +330,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
       for (const m of [...w.monsters.values()]) {
         if (hit.has(m.id) || dist(m.pos, p.pos) > 1.1 + MONSTERS[m.type].radius) continue;
         hit.add(m.id);
-        hitMonster(w, m, p.atk * mods.dmg, 1.8, p.crit, p.id);
+        hitMonster(w, m, p.atk * mods.dmg, RULES.dash_mult, p.crit, p.id);
       }
     }
     w.events.push({ e: 'fx', k: 'dash', x: from.x, y: from.y, r: dist(from, p.pos), dir: Math.atan2(dir.y, dir.x), c: CLASS_FX[p.cls], w: p.cls === 'blade' ? 'rush' : 'step' });
@@ -362,8 +362,8 @@ function spawnTick(w: World, run: Run, dt: number): void {
   const alive = alivePlayers(w);
   if (alive.length === 0) return;
   const party = w.players.size;
-  let target = Math.min(st.cap, st.base + st.grow * Math.min(run.time, st.duration)) * (1 + 0.5 * (party - 1));
-  if (run.bossOut) target *= 0.45;
+  let target = Math.min(st.cap, st.base + st.grow * Math.min(run.time, st.duration)) * (1 + RULES.party_count * (party - 1));
+  if (run.bossOut) target *= RULES.boss_phase_spawn;
 
   let table = st.waves[0].types;
   for (const wv of st.waves) if (run.time >= wv.t) table = wv.types;
@@ -382,9 +382,9 @@ function spawnTick(w: World, run: Run, dt: number): void {
     if (!spot) continue;
     const m = spawnMonster(w, type, spot, true);
     if (!MONSTERS[type].patterns) {
-      m.hp = m.maxHp = Math.round(m.maxHp * 2.5);
+      m.hp = m.maxHp = Math.round(m.maxHp * RULES.elite_hp_mult);
     } else {
-      m.hp = m.maxHp = Math.round(m.maxHp * 0.5);
+      m.hp = m.maxHp = Math.round(m.maxHp * RULES.named_elite_hp_mult);
       w.events.push({ e: 'boss', name: MONSTERS[type].name });
     }
   }
@@ -393,7 +393,7 @@ function spawnTick(w: World, run: Run, dt: number): void {
     for (const type of st.bosses) {
       const spot = ringSpot(w, w.rng.pick(alive).pos, 9, 12) ?? { ...w.map.spawn };
       const m = spawnMonster(w, type, spot, true);
-      m.hp = m.maxHp = Math.round(m.maxHp / (1 + 0.6));
+      m.hp = m.maxHp = Math.round(m.maxHp / (1 + RULES.time_hp_ramp));
       run.bosses.push(m.id);
       w.events.push({ e: 'boss', name: MONSTERS[type].name });
     }
@@ -439,24 +439,24 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
     m.state = 'chase';
     m.cd = d.cooldown;
     if (m.act === 'slam') {
-      for (const p of alivePlayers(w)) if (dist(p.pos, m.pos) <= reach + 0.4) hitPlayer(w, p, m.atk, 1.3);
+      for (const p of alivePlayers(w)) if (dist(p.pos, m.pos) <= reach + 0.4) hitPlayer(w, p, m.atk, BOSS_SKILLS.slam.mult);
       w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: reach, c: 3, w: 'slam' });
     } else if (m.act === 'burst') {
-      const n = 12;
+      const n = BOSS_SKILLS.burst.count;
       const off = w.rng.next() * Math.PI * 2;
       for (let i = 0; i < n; i++) {
         const a = off + (i * Math.PI * 2) / n;
-        shoot(w, m, { x: Math.cos(a), y: Math.sin(a) }, 6.5, 14, 0.8);
+        shoot(w, m, { x: Math.cos(a), y: Math.sin(a) }, BOSS_SKILLS.burst.speed, BOSS_SKILLS.burst.reach, BOSS_SKILLS.burst.mult);
       }
     } else if (m.act === 'charge') {
       const from = { ...m.pos };
       const hit = new Set<number>();
-      for (let moved = 0; moved < 7; moved += 0.25) {
+      for (let moved = 0; moved < BOSS_SKILLS.charge.reach; moved += 0.25) {
         if (!moveCircle(w.map, m.pos, m.aim.x * 0.25, m.aim.y * 0.25, 0.45)) break;
         for (const p of alivePlayers(w)) {
           if (hit.has(p.id) || dist(p.pos, m.pos) > d.radius + PLAYER_R + 0.3) continue;
           hit.add(p.id);
-          hitPlayer(w, p, m.atk, 1.5);
+          hitPlayer(w, p, m.atk, BOSS_SKILLS.charge.mult);
         }
       }
       w.events.push({ e: 'fx', k: 'dash', x: from.x, y: from.y, r: dist(from, m.pos), dir: Math.atan2(m.aim.y, m.aim.x), c: 3, w: 'charge' });
@@ -483,11 +483,11 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
       }
     } else if (pat === 'summon') {
       m.pat++;
-      m.cd = 1.2;
+      m.cd = BOSS_SKILLS.summon.rest ?? 1;
       const st = w.run ? STAGES[w.run.stage] : undefined;
       const types = st ? st.waves[0].types : ['imp'];
-      for (let i = 0; i < 5; i++) {
-        const spot = ringSpot(w, m.pos, 1.5, 3.5);
+      for (let i = 0; i < BOSS_SKILLS.summon.count; i++) {
+        const spot = ringSpot(w, m.pos, 1.5, BOSS_SKILLS.summon.reach);
         if (spot) spawnMonster(w, w.rng.pick(types), spot, false);
       }
       w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: 3.5, c: 3, w: 'summon' });
@@ -496,7 +496,7 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
       m.pat++;
       m.state = 'windup';
       m.act = pat;
-      m.timer = pat === 'charge' ? 0.8 : 0.7;
+      m.timer = BOSS_SKILLS[pat].windup ?? d.windup;
       m.aim = { x: (target.pos.x - m.pos.x) / (td || 1), y: (target.pos.y - m.pos.y) / (td || 1) };
       return;
     }
@@ -571,8 +571,8 @@ export function runKill(w: World, m: Monster): void {
     drop('exp', d.exp + run.bank);
     run.bank = 0;
   }
-  if (w.rng.chance(0.05)) drop('gold', w.rng.int(1, 3) * Math.ceil(run.stage / 2));
-  if (w.rng.chance(0.012)) drop('potion', 1);
+  if (w.rng.chance(RULES.gold_drop_chance)) drop('gold', w.rng.int(1, 3) * Math.ceil(run.stage / 2));
+  if (w.rng.chance(RULES.potion_drop_chance)) drop('potion', 1);
   if (m.guardian) {
     drop('gold', w.rng.int(6, 10) * Math.ceil(run.stage / 2));
     drop('potion', 1);
@@ -592,7 +592,7 @@ function stepRunDrops(w: World, dt: number): void {
       }
     }
     if (!near || !near.run) continue;
-    const pull = 2.4 * runMods(near.run).magnet;
+    const pull = RULES.magnet_range * runMods(near.run).magnet;
     if (best > pull) continue;
     if (best > 0.7) {
       const k = Math.min(best, 14 * dt) / best;
@@ -605,7 +605,7 @@ function stepRunDrops(w: World, dt: number): void {
       const amount = Math.round(dr.amount * (1 + near.run.tree.gold));
       near.gold += amount;
       near.run.gold += amount;
-    } else if (dr.kind === 'potion') near.hp = Math.min(near.maxHp, near.hp + near.maxHp * 0.3);
+    } else if (dr.kind === 'potion') near.hp = Math.min(near.maxHp, near.hp + near.maxHp * RULES.potion_heal);
     else if (dr.item) {
       if (near.bag.length >= BAG_MAX) continue;
       near.bag.push(dr.item);

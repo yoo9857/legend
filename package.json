@@ -13,6 +13,7 @@
     "bots": "node tools/bots.ts",
     "sim": "node tools/sim.ts",
     "saga-sim": "node tools/saga-sim.ts",
+    "data": "node tools/build-data.ts",
     "rules": "node tools/check.ts",
     "strip-comments": "node tools/comments.ts --strip",
     "check": "tsc --noEmit && node tools/check.ts && node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",

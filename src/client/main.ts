@@ -1,4 +1,4 @@
-import { CLASSES, MONSTERS, SKILLS, itemScore } from '../data/content.ts';
+import { CLASSES, MONSTERS, RARITIES, SKILLS, itemScore } from '../data/content.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
@@ -18,7 +18,7 @@ import { GROUND_MINI_COLOR, drawEnvGround, envSprites } from './env.ts';
 const TICK_MS = 50;
 const CLASS_COLOR: Record<ClassId, string> = { blade: '#e8c15a', archer: '#6fcf7a', mystic: '#6fb7ff' };
 const MONSTER_COLOR: Record<string, string> = { imp: '#9b6bd6', hound: '#e2672e', wraith: '#bcd8ff', ogre: '#7d8a4a', serpent: '#2fa37a' };
-const RARITY_COLOR = ['#dddddd', '#6fb7ff', '#c98bff', '#ffb347'];
+const RARITY_COLOR = RARITIES.map((r) => r.color);
 const STAT_NAME: Record<StatKey, string> = { might: '근력', vigor: '체력', mind: '영력', agility: '민첩' };
 const SLOT_NAME: Record<Slot, string> = { weapon: '무기', armor: '방어구', charm: '장신구' };
 const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';

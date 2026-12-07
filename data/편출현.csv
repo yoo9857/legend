@@ -1,0 +1,32 @@
+﻿편,시각,요괴들
+1,0,imp
+1,45,imp imp hound
+1,100,imp hound wraith
+2,0,imp hound
+2,50,imp hound wraith
+2,120,hound wraith imp ogre
+3,0,imp wraith
+3,60,imp wraith hound hound
+3,130,wraith hound ogre
+4,0,hound imp
+4,60,hound hound imp wraith
+4,130,hound wraith ogre
+5,0,imp wraith
+5,60,imp wraith hound
+5,140,wraith hound ogre imp
+5,200,ogre wraith hound
+6,0,imp hound wraith
+6,80,hound wraith ogre imp
+6,150,ogre hound wraith
+7,0,hound hound imp
+7,70,hound wraith ogre
+7,150,hound ogre wraith serpent
+8,0,imp hound wraith
+8,80,wraith ogre hound
+8,160,ogre wraith serpent hound
+9,0,wraith imp hound
+9,80,wraith ogre hound
+9,160,ogre serpent wraith hound
+10,0,wraith hound imp
+10,80,ogre wraith hound
+10,160,ogre serpent wraith hound

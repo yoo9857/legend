@@ -1,0 +1,4 @@
+﻿id,이름,길,주능력,근력,체력,영력,민첩,근력성장,체력성장,영력성장,민첩성장,첫무공,둘째무공
+blade,검객,검로,might,8,8,2,4,2,2,0,1,dan,hoe
+archer,궁사,궁로,agility,4,5,3,9,1,1,0,3,yuseong,sansi
+mystic,술사,주로,mind,2,5,10,4,0,1,3,1,yeongtan,pokbu

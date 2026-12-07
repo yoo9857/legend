@@ -1,1 +1,8 @@
-{}
+{
+  "userIgnoreFilters": [
+    "assets/",
+    "node_modules/",
+    "saves/",
+    "증거/"
+  ]
+}

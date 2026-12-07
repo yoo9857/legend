@@ -3,3 +3,4 @@ saves/
 증거/
 # 옛 게임에서 푼 참고 자료. 남의 저작물이라 저장소에 넣지 않는다. tools/unpack_toema.py 로 다시 풀 수 있다.
 assets/
+.obsidian/workspace*.json

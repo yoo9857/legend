@@ -1,6 +1,7 @@
 // 규칙 검사. 글로만 적어 둔 규칙은 어겨도 아무 일도 일어나지 않으므로, 지킬 규칙은 여기서 실패하게 만든다.
 // CLAUDE.md 의 규칙표가 가리키는 `check:이름` 은 모두 이 파일에 있어야 하고, 이 파일의 검사는 모두 그 표에 있어야 한다.
 //   node tools/check.ts
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,6 +128,13 @@ const checks: Record<string, Check> = {
         }
       }
       return bad;
+    },
+  },
+  'data-fresh': {
+    why: '수치와 이름의 원본은 data 폴더의 CSV 다. CSV 를 고쳤으면 npm run data 로 게임 표와 옵시디언 표를 다시 만든다. 만들어진 파일을 손으로 고치지 않는다.',
+    run: () => {
+      const r = spawnSync(process.execPath, [join(ROOT, 'tools/build-data.ts'), '--check'], { encoding: 'utf8' });
+      return r.status === 0 ? [] : r.stdout.trim().split(/\r?\n/);
     },
   },
   'no-comments': {

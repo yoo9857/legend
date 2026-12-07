@@ -1,3 +1,5 @@
+import { RULES } from './generated.ts';
+
 export type PlaceKind = 'town' | 'valley' | 'cave' | 'castle' | 'mountain' | 'forest' | 'stone' | 'gate' | 'sect' | 'ruin';
 export type Layer = 'up' | 'down';
 
@@ -13,7 +15,7 @@ export type Place = {
 
 export const ATLAS_W = 860;
 export const ATLAS_H = 540;
-export const UNDER_GATE = 8;
+export const UNDER_GATE = RULES.under_gate;
 export const LAYER_NAMES: Record<Layer, string> = { up: '땅 위', down: '땅 아래' };
 export const KIND_NAMES: Record<PlaceKind, string> = { town: '마을', valley: '골짜기', cave: '굴', castle: '성', mountain: '산', forest: '숲', stone: '돌', gate: '문', sect: '문파의 거점', ruin: '무너진 자리' };
 

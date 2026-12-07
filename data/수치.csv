@@ -1,0 +1,55 @@
+﻿열쇠,값,갈래,설명
+hp_base,60,능력치,최대 체력 = 이 값 + 체력 x hp_per_vigor + 레벨 x hp_per_level
+hp_per_vigor,10,능력치,
+hp_per_level,6,능력치,
+mp_base,20,능력치,최대 영력 = 이 값 + 영력 x mp_per_mind
+mp_per_mind,6,능력치,
+atk_base,4,능력치,공격력 = 이 값 + 무기 공격 + 주능력 x atk_per_main
+atk_per_main,1.5,능력치,
+def_per_vigor,0.4,능력치,방어력 = 방어구 + 체력 x 이 값
+speed_base,4,능력치,이동 속도(초당 칸) = 이 값 + 민첩 x speed_per_agility (덤은 speed_bonus_max 까지)
+speed_per_agility,0.03,능력치,
+speed_bonus_max,2,능력치,
+crit_base,0.05,능력치,치명타 확률 = 이 값 + 민첩 x crit_per_agility (crit_max 까지)
+crit_per_agility,0.005,능력치,
+crit_max,0.5,능력치,
+crit_mult,1.5,능력치,치명타 피해 배수
+exp_need_base,40,성장,다음 레벨까지 = 이 값 x 레벨 ^ exp_need_power
+exp_need_power,1.5,성장,
+stat_points_per_level,2,성장,레벨마다 받는 능력치 점수
+run_need_base,30,판,판 안 레벨업 경험 = 이 값 + 판 레벨 x run_need_per_level
+run_need_per_level,24,판,
+weapon_max,6,판,무공의 끝 단계
+weapon_slots,4,판,지닐 수 있는 무공 수
+passive_max,5,판,심법의 끝 단계
+passive_slots,4,판,지닐 수 있는 심법 수
+rerolls,2,판,판마다 다시 뽑기
+pick_timeout,20,판,레벨업 선택을 기다려 주는 초
+dash_cd,4,판,보법 재사용(초)
+dash_len,3.6,판,보법 거리(칸)
+dash_invuln,0.5,판,보법 중 맞지 않는 시간
+dash_mult,1.8,판,검객 보법(돌진참) 피해 배수
+hit_invuln,0.4,판,맞은 뒤 다시 맞지 않는 시간
+run_respawn,12,판,일행이 버틸 때 다시 일어나는 시간
+run_regen,0.003,판,초당 회복(최대 체력 비율)
+potion_heal,0.3,판,약 하나의 회복(최대 체력 비율)
+gold_drop_chance,0.05,판,잡졸이 금화를 떨어뜨릴 확률
+potion_drop_chance,0.012,판,잡졸이 약을 떨어뜨릴 확률
+magnet_range,2.4,판,구슬이 끌려오는 거리(칸)
+max_gems,220,판,바닥에 둘 수 있는 구슬 수
+elite_hp_mult,2.5,요괴,정예(큰 요괴)의 체력 배수
+named_elite_hp_mult,0.5,요괴,판 중간에 나오는 이름 있는 적의 체력 배수
+time_hp_ramp,0.6,요괴,판이 끝날 때까지 체력이 이만큼 더 오른다
+party_hp,0.25,요괴,일행 한 명마다 요괴 체력 증가
+party_count,0.5,요괴,일행 한 명마다 요괴 수 증가
+boss_phase_spawn,0.45,요괴,우두머리전 동안의 잡졸 수 배수
+lose_exp_frac,0.4,보상,졌을 때 받는 수련 경험의 최대 비율
+first_clear_rarity,2,보상,처음 넘긴 편의 장비 최소 등급
+clear_rarity,1,보상,다시 넘긴 편의 장비 최소 등급
+forge_base,30,보상,벼리는 값 = 이 값 + 단계 x forge_per_tier
+forge_per_tier,25,보상,
+sell_base,4,보상,파는 값 = 이 값 + 물건 단계 x sell_per_ilvl x (1 + 등급)
+sell_per_ilvl,3,보상,
+bag_max,24,보상,가방 칸 수
+seal_gate,9,성장,봉인경에 오르려면 넘겨야 하는 편
+under_gate,8,성장,땅 아래 지도가 보이려면 넘겨야 하는 편
