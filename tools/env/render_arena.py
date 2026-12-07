@@ -858,6 +858,16 @@ def kit_shape(record,materials,seed):
             u,v=r*math.cos(dtheta),r*math.sin(dtheta)
             hh=h*(1-.10*j)
             column(glow if j in (0,3) else mat,z-.07,[(0,w*.22,d*.22,u,v),(hh*.59,w*.18,d*.18,u+.08,v),(hh,w*.015,d*.015,u+.16,v-.07)],'Crystal cleavage',(x,y),5+j%2)
+    elif shape=='sealed_relic':
+        blade=w*.113
+        mesh('Relic catching dusk',[pt(px,py,pz) for px,py,pz in [(0,0,-.21),(-blade,-d*.12,.09),(0,-d*.25,.09),(blade,-d*.10,.09),(-blade*.83,-d*.1,h*.27),(0,-d*.22,h*.28),(blade*.87,-d*.09,h*.27),(0,d*.15,.11),(0,d*.14,h*.28)]],[(0,1,2),(0,2,3),(1,4,5,2),(2,5,6,3),(0,7,1),(0,3,7),(1,7,8,4),(7,3,6,8),(4,8,6,5)],mat)
+        guard=h*.29
+        strand('Understated bronze guard',[pt(-w*.52,-d*.05,guard+.105),pt(-w*.36,-d*.05,guard+.052),pt(0,0,guard),pt(w*.36,d*.03,guard+.05),pt(w*.52,d*.03,guard+.102)],d*.16,highlight)
+        angular_wood('Bound relic grip',pt(0,0,guard+.005),pt(0,0,h*1.10),w*.096,dark,10)
+        for i in range(7):
+            z0=guard+.14+(h*.81-.15)*i/7
+            strand('Faded binding seam',[pt(w*.096*math.cos(a*.653),w*.096*math.sin(a*.653),z0+.073*a/10) for a in range(11)],d*.027,wood)
+        angular_wood('Silver pommel',pt(0,0,h*1.08),pt(0,0,h*1.22),w*.134,mat,10)
     elif shape=='sword':
         cube('Weathered sword tang',pt(0,0,h*.48),(w*.30,d*.31,h*.88),mat,a)
         cube('Cross guard',pt(0,0,h*.90),(w,d*.92,.051),highlight,a)
