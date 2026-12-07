@@ -4,6 +4,7 @@ import { ARENA_ATLASES, type ArenaAtlas } from './arena-atlas.ts';
 import { ARENA_ART_SETTINGS } from './arena-art-data.ts';
 import { drawEnvGround, envSprites, type EnvLighting, type EnvEye } from './env.ts';
 import { ISO_H, ISO_W, TILE } from './sprites.ts';
+import { ARENA_FRONT_DATA, drawFrontDrop, frontWallDraw, type FrontAtlas } from './arena-front.ts';
 
 type Point = { x: number; y: number };
 type Screen = (x: number, y: number) => number;
@@ -21,8 +22,8 @@ export type ArenaSettings = {
   obstacles: string[];
   clusters: Cluster[];
 };
-type Arena = { settings: ArenaSettings; atlas: ArenaAtlas; root: string };
-type Layout = { props: MapProp[]; groundProps: MapProp[]; fires: MapProp[]; obstacles: Point[]; bakedCasters: Set<MapProp> };
+type Arena = { settings: ArenaSettings; atlas: ArenaAtlas; root: string; front?: FrontAtlas };
+type Layout = { props: MapProp[]; frontProps: MapProp[]; groundProps: MapProp[]; fires: MapProp[]; obstacles: Point[]; bakedCasters: Set<MapProp> };
 
 const arenaByStage = new Map<number, Arena>();
 export function arenaArt(map: GameMap, floor: number): Arena | undefined {
@@ -32,7 +33,10 @@ export function arenaArt(map: GameMap, floor: number): Arena | undefined {
   if (cached) return cached;
   const settings = ARENA_ART_SETTINGS[stage];
   if (!settings || !ARENA_ATLASES[settings.kit]) return;
-  const arena = {settings, atlas: ARENA_ATLASES[settings.kit], root: '/assets/env/' + settings.kit + '_'};
+  const front = ARENA_FRONT_DATA[settings.kit];
+  const source = ARENA_ATLASES[settings.kit];
+  const atlas = front && !source.ARENA_ROUND2?.overhang ? {...source,ARENA_ROUND2:{...source.ARENA_ROUND2,overhang:[]}} : source;
+  const arena = {settings,atlas,root:'/assets/env/'+settings.kit+'_',front};
   arenaByStage.set(stage,arena);
   return arena;
 }
@@ -45,6 +49,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
   if (cached) return cached;
   const { ARENA_SPRITES, CLIFF_SPAN, CLIFF_VARIANTS } = arena.atlas;
   const props: MapProp[] = [];
+  const frontProps: MapProp[] = [];
   const fires: MapProp[] = [];
   const obstacles: Point[] = [];
   const bakedCasters = new Set<MapProp>();
@@ -59,6 +64,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
     const alongX = axis === 'x';
     const length = alongX ? map.w : map.h;
     for (const near of [false, true]) {
+      if (near && arena.front) continue;
       const edge = near ? (alongX ? map.h : map.w) - .5 : .5;
       let last = -1;
       for (let i = 0; i < length; i += CLIFF_SPAN) {
@@ -77,7 +83,31 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
     }
   }
   for (const x of [.5, map.w - .5]) for (const y of [.5, map.h - .5]) {
-    add('wall_corner_' + (x + y === 1 ? 'inner' : 'outer'), x, y);
+    if (x + y === 1 || !arena.front) add('wall_corner_' + (x + y === 1 ? 'inner' : 'outer'), x, y);
+  }
+  const front = arena.front;
+  if (front) {
+    const append = (key: string, x: number, y: number) => {
+      if (front.sprites[key] && map.tiles[Math.floor(y)*map.w+Math.floor(x)] === 0) frontProps.push({key,x,y});
+    };
+    for (const axis of ['x','y'] as const) {
+      const alongX = axis === 'x';
+      const length = alongX ? map.w : map.h;
+      const fixed = (alongX ? map.h : map.w) - .5;
+      let last = -1;
+      for (let i = 0; i < length; i += CLIFF_SPAN) {
+        const mid = i + CLIFF_SPAN/2;
+        const group = front.split !== null && (alongX ? mid : fixed) >= front.split ? front.variants : 0;
+        const hash = variation(mid + (alongX ? 17 : 91),fixed*2);
+        let k = group + (hash >>> 10) % front.variants;
+        if (k === last) k = group + (k-group+1+hash%(front.variants-1))%front.variants;
+        last = k;
+        append('wall_front_'+axis+k,alongX?mid:fixed,alongX?fixed:mid);
+      }
+    }
+    append('wall_front_corner_e',map.w-.5,.5);
+    append('wall_front_corner_s',map.w-.5,map.h-.5);
+    append('wall_front_corner_w',.5,map.h-.5);
   }
   for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
     if (map.tiles[y * map.w + x] === 0) obstacles.push({ x: x + .5, y: y + .5 });
@@ -135,7 +165,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
       groundProps.push({key:flat[(p.noise >>> 5) % flat.length],x:p.x+.18+(p.noise % 64)/100,y:p.y+.18+((p.noise >>> 7) % 64)/100});
     }
   }
-  const layout = { props, groundProps, fires, obstacles, bakedCasters };
+  const layout = { props, frontProps, groundProps, fires, obstacles, bakedCasters };
   arenaCache.set(map,layout);
   return layout;
 }
@@ -187,6 +217,7 @@ function outdoorShadows(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w
 }
 export function drawArenaGround(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w: number, h: number, map: GameMap, arena: Arena): void {
   drawEnvGround(ctx, sx(0,0), sy(0,0), w,h,arena.root,arena.atlas.ARENA_GROUND);
+  if (arena.front) drawFrontDrop(ctx,sx,sy,w,h,map,arena.front);
   let contact = contacts.get(arena.root);
   if (!contact) {
     contact = new Image();
@@ -212,6 +243,7 @@ export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena:
     fire.key = arena.atlas.ARENA_SPRITES[animated] ? animated : 'brazier';
   }
   const sprites=envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting, arena.atlas.ARENA_ROUND2?.overhang && occupants ? {keys:arena.atlas.ARENA_ROUND2.overhang,occupants} : undefined);
+  if(arena.front) sprites.sorted.push(...frontWallDraw(ctx,layout.frontProps,arena.front,arena.root,sx,sy,w,h,occupants ?? (me ? [me] : []),arena.atlas.CLIFF_SPAN));
   const smoke=arena.atlas.ARENA_ROUND2?.smoke;
   if (smoke) for (const [key,dx,dy,height] of smoke) {
     for (const p of layout.props) {

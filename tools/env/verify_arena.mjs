@@ -12,10 +12,11 @@ const settings=ARENA_ART_SETTINGS[stage];
 if(!stageInfo||!settings)throw Error('Unknown arena '+stage);
 const place=stageInfo.place;
 const measureArt=process.argv.includes('art-metrics');
+const frontMode=process.argv.includes('front');
 const atlas=ARENA_ATLASES[settings.kit];
 const artSample=measureArt ? {kit:settings.kit,flat:Object.entries(atlas.ARENA_SPRITES).filter(([key,v])=>v[4]===0&&!key.startsWith('wall_')).map(([key])=>key)} : undefined;
 const prefix=stage===7?'7편-공통-'+place:stage+'편-'+place;
-const temp=mkdtempSync(join(tmpdir(),'legend-cave7-proof-')), dir=join(process.cwd(),'증거','화면');
+const temp=mkdtempSync(join(tmpdir(),'legend-cave7-proof-')), dir=process.env.LEGEND_ARENA_PROOF_DIR??join(process.cwd(),'증거','화면');
 mkdirSync(dir,{recursive:true});
 writeFileSync(join(temp,'profiles.json'),JSON.stringify({'퇴마사/blade':{level:40,exp:0,statPoints:0,base:{might:90,vigor:190,mind:8,agility:65},gold:0,equip:{},bag:[],cleared:6,tree:{}}}));
 const game=spawn(process.execPath,['--import', 'data:text/javascript,' + encodeURIComponent('const now=Date.now;Date.now=()=>new Error().stack.split(\'\\n\')[2]?.includes(\'play-main.ts:\')?440292:now()'), 'src/play-main.ts','--all-stages'],{env:{...process.env,PORT:'8082',LEGEND_SAVES:join(temp,'profiles.json')},stdio:'inherit',windowsHide:true});
@@ -34,7 +35,7 @@ try {
   socket.onmessage=({data})=>{
     const m=JSON.parse(data);
     if(m.id){pending.get(m.id)?.(m.result);pending.delete(m.id);}
-    if(m.method==='Runtime.exceptionThrown')failures.push(m.params.exceptionDetails.text);
+    if(m.method==='Runtime.exceptionThrown')failures.push(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text);
     if(m.method==='Network.responseReceived'&&m.params.response.url.includes('/'+settings.kit+'_')){
       if(m.params.response.status!==200)failures.push(m.params.response.url);
       assets.add(m.params.response.url.split('/').at(-1));
@@ -65,8 +66,22 @@ try {
   await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
   const driver=()=>{
     const request=window.requestAnimationFrame.bind(window);
+    const clock=performance.now.bind(performance);
+    performance.now=()=>window.frozenFront??clock();
     let last=0,fixed;
     window.samples=[];window.cpu=[];
+    const draw=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
+      if(window.noFront && img instanceof HTMLImageElement && /_wall_front_/.test(img.src))return;
+      return draw.call(this,img,...args);
+    };
+    window.readFrontPixels=()=>new Promise(resolve=>request(()=>request(()=>{
+      const c=document.querySelector('canvas');
+      const w=260,h=195;
+      const x=(c.width-w)/2,y=c.height/2-112;
+      resolve(Array.from(c.getContext('2d').getImageData(x,y,w,h).data));
+    })));
+
     window.sampleArenaArt=spec=>new Promise(resolve=>{
       const proto=CanvasRenderingContext2D.prototype;
       const raw=proto.drawImage;
@@ -102,9 +117,31 @@ try {
         resolve({sprites:sprites.filter(p=>p.strong>=10),candidateCount:sprites.length,landmarks});
       });
     });
-    window.requestAnimationFrame=cb=>request(t=>{const start=performance.now();cb(t);if(window.bench&&last){samples.push(t-last);cpu.push(performance.now()-start)}last=t});
+    window.requestAnimationFrame=cb=>request(t=>{const start=performance.now();cb(window.frozenFront??t);if(window.bench&&last){samples.push(t-last);cpu.push(performance.now()-start)}last=t});
     const desc=Object.getOwnPropertyDescriptor(WebSocket.prototype,'onmessage');
     Object.defineProperty(WebSocket.prototype,'onmessage',{set(cb){desc.set.call(this,e=>{
+      if(window.frontPoint){
+        const msg=JSON.parse(e.data);
+        if(msg.t==='snap' && (fixed||msg.world.monsters.length)){
+          fixed??=structuredClone(msg.world.monsters[0]);
+          if(window.frozenFront!==undefined)window.fixedWorld??=structuredClone(msg.world);
+          else window.fixedWorld=undefined;
+          if(window.fixedWorld)msg.world=structuredClone(window.fixedWorld);
+          msg.events=[];
+          msg.world.events=[];
+          const p=msg.world.players[0];
+          const [x,y,dir]=window.frontPoint;
+          p.x=x;p.y=y;
+          msg.world.monsters=Array.from({length:window.frontCount??9},(_,i)=>{
+            const along=(i%7-3)*.73;
+            const cross=.29+(i%3)*.15;
+            const xx=dir===1?x+along:x-cross-(dir===2?(i%3)*.63:0);
+            const yy=dir===0?y+along:dir===1?y-cross:y-.28-Math.floor(i/3)*.67;
+            return {...fixed,id:10000+i,x:xx,y:yy};
+          });
+          return cb(new MessageEvent('message',{data:JSON.stringify(msg)}));
+        }
+      }
       if(window.bench){
         const msg=JSON.parse(e.data);
         if(msg.t==='snap' && msg.world.monsters.length){
@@ -133,7 +170,46 @@ try {
   await poll(()=>world?.floor===STAGE_FLOOR+stage&&assets.size>=6);
   await page('window.caveDrive=[0,0]');
   await delay(3900);
-  if(process.argv.includes('bench')){
+  if(frontMode){
+    const map=buildFloorMap(seed,STAGE_FLOOR+stage);
+    const n=map.w-.10-1,m=map.h-.10-1;
+    const cases=[['남동벽',n,30.5,0],['남서벽',30.5,m,1],['아래모서리',n,m,2],['전경-페이드',31.5,map.h-2.08,1]];
+    const base=''+stage+'편-';
+    const write=async(name)=>{
+      const r=await send('Page.captureScreenshot',{format:'png'});
+      writeFileSync(join(dir,base+name+'.png'),Buffer.from(r.data,'base64'));
+    };
+    const compare=(a,b,i)=>Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+    await poll(()=>world.monsters.length>0);
+    await delay(6900);
+    for(const [name,x,y,dir] of cases){
+      await page('window.frontPoint='+JSON.stringify([x,y,dir]));
+      await delay(900);
+      const stem=name==='전경-페이드'?place+'-'+name:'근접-'+name;
+      await write(stem);
+      await page('window.bench=true;window.samples=[];window.cpu=[]');
+      await poll(async()=>await page('window.samples.length>=140'),55);
+      const bench=await page("([samples,cpu].map(v=>{v.sort((a,b)=>a-b);return [v[v.length>>1],v[Math.floor(v.length*.95)]]}))");
+      await page('window.bench=false;window.noFront=false;window.frontCount=9;window.frozenFront=performance.now()');
+      const measure=async(walls,units)=>{
+        await page('window.noFront='+(!walls)+';window.frontCount='+(units?9:0));
+        await delay(200);
+        return page('window.readFrontPixels()');
+      };
+      const lit=await measure(true,true), empty=await measure(true,false);
+      const open=await measure(false,true), bare=await measure(false,false);
+      let shown=0,total=0;
+      for(let i=0;i<open.length;i+=4){
+        const exposed=compare(open,bare,i);
+        if(exposed<18)continue;
+        total++;
+        if(compare(lit,empty,i)>=exposed*.53)shown++;
+      }
+      console.log('FRONT_SAMPLE '+JSON.stringify({stage,name,x,y,units:9,visible:shown,total,share:total?shown/total:null,bench}));
+      await page('window.noFront=false;window.frontCount=9;window.frozenFront=undefined');
+    }
+    if(failures.length)throw Error(failures.join('\n'));
+  } else if(process.argv.includes('bench')){
     await poll(()=>world.monsters.length>0);
     await page('window.bench=true');
     await delay(3000);

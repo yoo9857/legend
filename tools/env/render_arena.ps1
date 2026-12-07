@@ -1,4 +1,4 @@
-param([int]$Chapter = 7)
+param([int]$Chapter = 7,[switch]$Front)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..\..')
 $blender = $env:LEGEND_BLENDER
@@ -20,8 +20,11 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $layout = Join-Path ([IO.Path]::GetTempPath()) ('legend-arena-' + [guid]::NewGuid() + '.json')
 [IO.File]::WriteAllText($layout, $spec)
 try {
-    & $blender -b -t 8 --factory-startup --python-exit-code 1 --python (Join-Path $PSScriptRoot 'render_arena.py') -- $layout
+    $mode = @()
+    if ($Front) { $mode = @('--front') }
+    & $blender -b -t 8 --factory-startup --python-exit-code 1 --python (Join-Path $PSScriptRoot 'render_arena.py') -- @mode $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    if ($Front) { return }
     & python (Join-Path $PSScriptRoot 'bake_arena.py') $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } finally {

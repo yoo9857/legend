@@ -1247,6 +1247,175 @@ def shared_kit(rows):
         column(ms['metal'],.95,[(0,.04,.04,0,0),(.25,.039,.039,.2*math.cos(a),.2*math.sin(a))],'Iron lip brace',(.28*math.cos(a),.28*math.sin(a)))
     sprite('brazier')
 
+def front_art():
+    data_path=root/'data'/'arena-front.csv'
+    configs={r['kit']:json.loads(r['spec']) for r in csv.DictReader(data_path.open(encoding='utf-8'))}
+    cfg=configs[kit]
+    if kit=='cave7':
+        materials={'rock':rock,'stone':stone,'wet':wet,'shadow':rock}
+    else:
+        with (root/'data'/f'arena-kit-{kit}.csv').open(encoding='utf-8-sig',newline='') as f:
+            art={r['kind']:json.loads(r['spec']) for r in csv.DictReader(f) if r['kind'] in ('palette','round2','edge')}
+        materials=kit_palette(art['palette'],art['edge']['type'])
+        light=art.get('round2',{}).get('sun')
+        if light:
+            ob=scene.objects['Warm upper-left key']
+            ob.rotation_euler=Vector(light['direction']).to_track_quat('-Z','Y').to_euler()
+            ob.data.color=light['color']
+            ob.data.energy=light['energy']
+            if light.get('fillColor'):scene.objects['Cool rim'].data.color=light['fillColor']
+    style=cfg['style']
+    crown=cfg['join']
+    base_mat,cap_mat,trim_mat=(materials[k] for k in cfg['materials'])
+    base=cfg['base']
+    cap=cfg['cap']
+    variants=len(cfg['heights'])
+    cap_detail=cfg['trim']
+    scene.cycles.samples=cfg['samples']
+    new={}
+    def iso(points):
+        return [[round(Vector(v).dot(right)*ppm,3),round(-Vector(v).dot(up)*ppm,3)] for v in points]
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from arena_front_mask import exposed_face
+    from array import array
+    def finish(key,bottom):
+        screen=iso(bottom)
+        sprite(key)
+        w,h,ax,ay,_=meta[key]
+        rendered=bpy.data.images.load(str(out/f'{kit}_{key}.png'),check_existing=False)
+        wi,hi=rendered.size
+        channels=array('f',[0])*(wi*hi*4)
+        rendered.pixels.foreach_get(channels)
+        face=exposed_face([[round(x+ax,3),round(y+ay,3)] for x,y in screen],
+                           wi,hi,lambda x,y: channels[((hi-1-y)*wi+x)*4+3]>=108/255,cfg['rim'],cfg['maskStep'])
+        bpy.data.images.remove(rendered)
+        new[key]={'size':[w,h,ax,ay],'face':face}
+    def limit(axis,ends,cross):
+        for o in scene.objects:
+            if o.type!='MESH':continue
+            transform=o.matrix_world
+            inv=transform.inverted_safe()
+            for v in o.data.vertices:
+                q=transform@v.co
+                if axis=='x': q.x=max(-ends,min(ends,q.x));q.y=max(-cross,min(.5,q.y))
+                elif axis=='y': q.y=max(-ends,min(ends,q.y));q.x=max(-.5,min(cross,q.x))
+                else:q.x=max(-.5,min(.5,q.x));q.y=max(-.5,min(.5,q.y))
+                v.co=inv@q
+    def layer_strip(frame, us, profile, mat, name):
+        verts=[frame(u,v,z) for u,(b,t) in zip(us,profile) for v,z in [(-.45,b),(-.39,t),(.49,t+.053),(.50,b)]]
+        faces=[(0,1,2,3)]
+        for i in range(len(us)-1):
+            left=i*4;right=left+4
+            for k in range(4):
+                kk=(k+1)%4
+                faces.append((left+k,right+k,right+kk,left+kk))
+        n=(len(us)-1)*4
+        faces.append((n,n+3,n+2,n+1))
+        obj=mesh(name,verts,faces,mat)
+        if frame(1,0,0)[0]<frame(0,0,0)[0] or frame(0,1,0)[0]<frame(0,0,0)[0]:
+            bpy.context.view_layer.objects.active=obj
+            bpy.ops.object.select_all(action='DESELECT')
+            obj.select_set(True)
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='SELECT')
+            bpy.ops.mesh.normals_make_consistent(inside=False)
+            bpy.ops.object.mode_set(mode='OBJECT')
+        return obj
+    for axis in ('x','y'):
+        for i in range(variants*(2 if cfg.get('split') is not None else 1)):
+            k=i%variants
+            side=0 if i<variants else 1
+            jitter=random.Random(cfg['seed']+i+('xy'.index(axis)*1439))
+            def frame(u,v,z):
+                return (u,v,z) if axis=='x' else (-v,-u,z)
+            radius=cliff_span/2
+            count=cfg['segments']
+            us=[-radius+2*radius*j/count for j in range(count+1)]
+            heights=[crown+(cfg['heights'][k]-crown)*math.sin(math.pi*j/count)**.65+jitter.uniform(-.13,.13)*math.sin(math.pi*j/count) for j in range(count+1)]
+            wall_mat=materials['west' if side==0 else 'east'] if style=='barrier' else base_mat
+            layer_strip(frame,us,[(-.19,h-cap) for h in heights],wall_mat,'Continuous front face')
+            layer_strip(frame,us,[(h-cap-.035,h) for h in heights],cap_mat,'Lit rim')
+            for j in range(count):
+                u=(us[j]+us[j+1])*.5
+                h=(heights[j]+heights[j+1])*.5
+                wide=(us[j+1]-us[j])*.61
+                z=h*.49
+                for row in range(cfg['courses']):
+                    z1=.17+(h-.26)*(row+.48)/cfg['courses']
+                    v=-.345+jitter.uniform(-.07,.039)
+                    thick=.24+jitter.uniform(-.024,.03)
+                    mx,my,mz=frame(u+.15*math.sin(row*1.7+j),v,z1)
+                    shale('Weathered masonry' if style in ('masonry','dry') else 'Stratified broken ledge',(mx,my,mz),
+                        (wide,thick,h/(2.05*cfg['courses'])) if axis=='x' else (thick,wide,h/(2.05*cfg['courses'])),
+                        k*47+j*3+row,2,wall_mat if (row+j)%4 else trim_mat)
+                if style=='palisade':
+                    for off in (-.24,.22):
+                        x,y,z=frame(u+off,.09,-.05)
+                        k1=h+jitter.uniform(-.03,.16)
+                        column(trim_mat,z,[(0,.25,.24,0,0),(k1*.84,.24,.23,.025,0),(k1,.19,.19,.029,0),(k1+.15,.024,.018,.065,0)],'Sharpened weathered logs',(x,y),sides=7)
+                elif style=='snow':
+                    x,y,z=frame(u,.10,h-.04)
+                    shale('Irregular drift',(x,y,z),(wide,.39,.13) if axis=='x' else (.39,wide,.13),j+k*13,2,cap_mat)
+                elif style in ('forest','dry') and j%2==0:
+                    x,y,z=frame(u,.17,h-.02)
+                    key='fern' if style=='forest' else 'grass'
+                    kit_shape([key,x,y,z,.54,.63,cap_detail,31*j,cfg['materials'][2]],materials,j+k)
+                    if style=='forest':
+                        a=frame(u-.38,.12,h-.12)
+                        b=frame(u+.47,-.11,h+.03)
+                        angular_wood('Fallen wet trunk',a,b,.13,materials['bark_wet'])
+                elif style in ('masonry','megalith') and j in (2,count-2) and (style=='masonry' or (k+j)%4==0):
+                    x,y,z=frame(u,.02,h-.52)
+                    column(trim_mat,z,[(0,.24,.23,0,0),(.62,.24,.23,0,0),(.74,.17,.16,0,0)],'Boundary marker',(x,y),sides=7)
+                elif style=='cave' and (k+j)%3==0:
+                    x,y,z=frame(u,.06,h-.62)
+                    column(trim_mat,z,[(0,.27,.23,0,0),(.40,.17,.18,.03,-.01),(.71,.084,.08,.046,0),(1.01,.012,.019,.079,.03)],'Calcite stalagmite',(x,y),sides=8)
+                elif style=='barrier' and side==1 and j%2==0:
+                    x,y,z=frame(u,.05,h-.42)
+                    kit_shape(['crystal',x,y,z,.22,.23,.70,17*j,'orchid'],materials,j+k)
+                elif style=='vein' and j%3==0:
+                    points=[frame(u+wide*(f-.5),-.43,h*(.29+f*.27+.05*math.sin(6*f))) for f in (0,.27,.51,.73,1)]
+                    strand('Subtle ore branch',points,.026,materials['glow'])
+            if style in ('masonry','barrier') and (style=='masonry' or not side):
+                for j in range(0,count,2):
+                    points=[frame(us[j]+(us[j+2]-us[j])*t,-.45,heights[j]-.31-.28*math.sin(math.pi*t)) for t in (0,.2,.4,.6,.8,1)]
+                    strand('Sagging chain' if style=='masonry' else 'Seal rope',points,.040,materials['metal' if style=='masonry' else 'wood'])
+            if style=='palisade':
+                beam_y=frame(0,-.32,.43)
+                ang=0 if axis=='x' else 90
+                kit_shape(['beam',*beam_y,cliff_span,.16,.13,ang,'wood'],materials,k)
+            limit(axis,radius,.5)
+            cut_bottom=[frame(u,-.46,base) for u in us]
+            finish(f'wall_front_{axis}{i}',cut_bottom)
+    for corner,sign in [('e',1),('s',0),('w',-1)]:
+        h=cfg['corners'][('e','s','w').index(corner)]
+        mat=materials['west' if corner=='w' else 'east'] if style=='barrier' else base_mat
+        cube('Corner load bearing core',(0,0,(h-cap)*.5-.1),(.97,.98,h-cap+.2),mat)
+        for j in range(cfg['courses']+1):
+            z=(h-cap)*(j+.40)/(cfg['courses']+1)
+            shale('Corner bond',(0,-.04,z),(.49,.49,h/(2.3*(cfg['courses']+1))),j*37+sign,2,mat if j%3 else trim_mat)
+        shale('One continuous shoulder',(0,0,h-cap*.58),(.52,.52,cap),11+sign,2,cap_mat)
+        if style=='palisade':
+            for x,y in [(-.29,-.24),(.22,-.31),(.01,.26)]:
+                column(trim_mat,.22,[(0,.23,.24,0,0),(h-.3,.22,.22,0,0),(h-.05,.018,.018,.07,0)],'Corner palisade post',(x,y),sides=7)
+        if style=='cave':
+            column(trim_mat,h-.7,[(0,.25,.23,0,0),(.47,.17,.18,.033,.01),(.75,.028,.031,.054,.04)],'Corner stalagmite',(0,.08),sides=8)
+        limit('corner',.5,.5)
+        outline=[(-.5,-.5),(.5,-.5),(.5,.5)]
+        finish('wall_front_corner_'+corner,[(x,y,base) for x,y in outline])
+    p=root/'src'/'client'/'arena-front-data.ts'
+    header="import type { FrontAtlas } from './arena-front.ts';\nexport const ARENA_FRONT_DATA: Record<string,FrontAtlas> = "
+    old=p.read_text(encoding='utf8').strip()
+    table=json.loads(old.removeprefix(header).removesuffix(';'))
+    table[kit]={'variants':variants,'split':cfg.get('split'),'cut':cfg['cut'],'drop':cfg.get('drop'),'sprites':new}
+    p.write_text(header+json.dumps(table,separators=(',',':'),sort_keys=True)+';\n',encoding='utf8',newline='\n')
+
+
+if '--front' in sys.argv:
+    front_art()
+    print(f'ARENA_FRONT_SECONDS {time.perf_counter()-started:.2f}',flush=True)
+    sys.exit(0)
+
 round2=None
 kit_path=root/'data'/f'arena-kit-{kit}.csv'
 if kit_path.is_file():
