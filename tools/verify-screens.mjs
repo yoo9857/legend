@@ -68,20 +68,17 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   const base = `http://localhost:${PORT}/?name=${encodeURIComponent('검증')}`;
 
-  // 1) 거점: 출정 창이 뜨고 1편만 열려 있다
   await send('Page.navigate', { url: base + '&auto=mystic' });
   await until('거점의 출정 창', () => shown('hub'), 20);
   const openStages = await page(`document.querySelectorAll('#hub .stage:not(:disabled)').length`);
   if (openStages !== 1) problems.push(`새 인물인데 열린 단추가 ${openStages}개 (1편 하나여야 한다. 화로는 금화가 없어 닫혀 있다)`);
   await shot('1-거점');
 
-  // 2) 판을 열면 여는 글이 뜬다
   await page(`document.querySelector('#hub .stage').click()`);
   await sleep(3000);
   if (await shown('hub')) problems.push('판에 들어갔는데 출정 창이 그대로 있음');
   await shot('2-여는-글');
 
-  // 3) 가만히 서 있어도 무공이 저절로 나가 레벨업 선택지 석 장이 뜬다. 고르면 닫힌다.
   if (await until('레벨업 선택지', () => shown('levelup'), 90)) {
     const cards = await page(`document.querySelectorAll('#levelup .card').length`);
     if (cards !== 3) problems.push(`선택지가 ${cards}장`);
@@ -91,7 +88,6 @@ try {
     if (await shown('levelup')) problems.push('고른 뒤에도 선택지가 닫히지 않음');
   }
 
-  // 4) 시연(봇 조작)으로 한 판을 끝까지: 떼, 우두머리, 결과 창
   await send('Page.navigate', { url: `${base}&auto=blade&demo&stage=${stage}` });
   await sleep(60000);
   await shot('4-싸움');
@@ -109,7 +105,6 @@ try {
   try {
     rmSync(temp, { recursive: true, force: true });
   } catch {
-    // 브라우저가 파일을 아직 쥐고 있으면 임시 폴더는 운영체제가 치운다
   }
 }
 for (const e of pageErrors) problems.push('화면 오류: ' + e);

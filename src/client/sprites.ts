@@ -1,35 +1,26 @@
-// 그림 담당. 비스듬히 내려다보는 2D(사선, 아이소메트릭) 화면을 만든다:
-//   - 벽에는 높이(앞면)가 있고, 인물은 발 위치를 기준으로 서 있는 모습으로 그린다.
-//   - 기본 그림은 코드로 그린 임시 그림이다.
-//   - public/assets/<이름>.png 또는 <이름>/idle_<방향>_00.png 를 넣으면 그 이미지가 대신 쓰인다.
 import { isWall } from '../sim/map.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId } from '../sim/types.ts';
 
-export const TILE = 48; // 인물 그림 크기의 기준(px)
-const U = TILE / 48; // 그림 좌표는 48px 기준으로 짰다
+export const TILE = 48;
+const U = TILE / 48;
 const OUTLINE = '#15101a';
 
-// ───────────────────────── 교체용 이미지 ─────────────────────────
-
-/** 이름 -> 화면에서의 키(타일 단위). 이미지는 오른쪽을 보는 모습, 발이 맨 아래 중앙에 오게 그린다. */
 const SPRITE_TILES: Record<string, number> = { blade: 1.5, archer: 1.5, mystic: 1.5, imp: 1.1, hound: 0.9, wraith: 1.5, ogre: 2, serpent: 2.4 };
 const images: Record<string, HTMLImageElement> = {};
-/** 8방향 그림: dirImages[이름][방향 0~7]. 0 아래(정면) 1 왼쪽아래 2 왼쪽 3 왼쪽위 4 위 5 오른쪽위 6 오른쪽 7 오른쪽아래 */
 const dirImages: Record<string, HTMLImageElement[]> = {};
-/** 8방향 그림의 화면 높이(타일 단위): 256 프레임 전체가 이 높이로 그려진다(여백 포함) */
 const DIR_FRAME_TILES = 2.6;
 let loaded = false;
 
 export function loadSprites(): void {
-  if (loaded) return; // 매 프레임 불려도 한 번만 요청한다
+  if (loaded) return;
   loaded = true;
   for (const key of Object.keys(SPRITE_TILES)) {
     const img = new Image();
     img.onload = () => {
       images[key] = img;
     };
-    img.src = `/assets/${key}.png`; // 없으면 그냥 코드 그림을 쓴다
+    img.src = `/assets/${key}.png`;
     for (let d = 0; d < 8; d++) {
       const di = new Image();
       di.onload = () => {
@@ -40,9 +31,8 @@ export function loadSprites(): void {
   }
 }
 
-/** 화면 방향(sx, sy) -> 방향 번호 0~7 (0 아래, 2 왼쪽, 4 위, 6 오른쪽) */
 export function dirIndex(sx: number, sy: number): number {
-  const a = Math.atan2(-sx, sy); // 아래 = 0, 왼쪽 = +90°
+  const a = Math.atan2(-sx, sy);
   return ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
 }
 
@@ -52,7 +42,7 @@ function drawDirSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y:
   if (!img) return false;
   const h = DIR_FRAME_TILES * (SPRITE_TILES[key] / 1.5) * TILE;
   const w = (img.width / img.height) * h;
-  ctx.drawImage(img, x - w / 2, y - h * 0.86, w, h); // 렌더 스크립트가 발을 프레임 아래 14% 지점에 둔다
+  ctx.drawImage(img, x - w / 2, y - h * 0.86, w, h);
   return true;
 }
 
@@ -71,13 +61,10 @@ function drawImageSprite(ctx: CanvasRenderingContext2D, key: string, x: number, 
 
 const HEIGHT: Record<string, number> = { blade: 62, archer: 62, mystic: 64, imp: 46, hound: 32, wraith: 60, ogre: 84, serpent: 74 };
 
-/** 머리 위 체력바, 이름표를 띄울 높이(px) */
 export function figureHeight(key: string): number {
   if (dirImages[key]) return SPRITE_TILES[key] * TILE * 1.15;
   return images[key] ? SPRITE_TILES[key] * TILE : (HEIGHT[key] ?? 60) * U;
 }
-
-// ───────────────────────── 그리기 도구 ─────────────────────────
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -126,7 +113,6 @@ function shadow(ctx: Ctx, x: number, y: number, rx: number): void {
   ctx.fill();
 }
 
-/** 발 위치(x, y)를 원점으로, 위쪽이 -y 인 그림 좌표계를 연다 */
 function begin(ctx: Ctx, x: number, y: number, flip: number): void {
   ctx.save();
   ctx.translate(x, y);
@@ -136,13 +122,10 @@ function begin(ctx: Ctx, x: number, y: number, flip: number): void {
   ctx.lineJoin = 'round';
 }
 
-// ───────────────────────── 플레이어 ─────────────────────────
-
-/** fx, fy 는 화면 기준 보는 방향 */
 export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: string, fx: number, fy: number, moving: boolean, now: number, alive: boolean): void {
   const side = Math.abs(fx) >= Math.abs(fy);
   const flip = fx < 0 ? -1 : 1;
-  const back = !side && fy < 0; // 위쪽(화면 안쪽)을 보는 중 = 뒷모습
+  const back = !side && fy < 0;
   shadow(ctx, x, y, alive ? 14 : 20);
   ctx.globalAlpha = alive ? 1 : 0.45;
   if (drawDirSprite(ctx, cls, x, y, dirIndex(fx, fy)) || drawImageSprite(ctx, cls, x, y, flip)) {
@@ -152,24 +135,21 @@ export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: 
   begin(ctx, x, y, flip);
   if (!alive) {
     ctx.translate(-22, -6);
-    ctx.rotate(Math.PI / 2); // 쓰러진 모습
+    ctx.rotate(Math.PI / 2);
   }
   const ph = moving && alive ? now / 85 : 0;
   const step = Math.sin(ph) * 4;
   const bob = moving && alive ? -Math.abs(Math.sin(ph)) * 2 : Math.sin(now / 520) * 0.7;
 
-  // 다리
   ctx.fillStyle = '#2b2530';
   ctx.fillRect(-7, -12, 6, 12 - Math.max(0, step));
   ctx.fillRect(1, -12, 6, 12 - Math.max(0, -step));
-  // 도포(몸)
   poly(ctx, [-9, -37 + bob, 9, -37 + bob, 13, -9, -13, -9], color);
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.fillRect(-2, -36 + bob, 4, 26); // 옷깃
+  ctx.fillRect(-2, -36 + bob, 4, 26);
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(-11.5, -23 + bob * 0.5, 23, 3.5); // 허리띠
+  ctx.fillRect(-11.5, -23 + bob * 0.5, 23, 3.5);
 
-  // 무기
   if (cls === 'blade') {
     line(ctx, 11, -22 + bob, 16, -27 + bob, '#6b4a2a', 4);
     line(ctx, 16, -27 + bob, 31, -44 + bob, '#dfe6ee', 3.5);
@@ -192,10 +172,8 @@ export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: 
     ctx.fillRect(2, -69 + bob, 24, 24);
     circle(ctx, 14, -57 + bob, 3.5, '#eaf6ff');
   }
-  // 팔
   line(ctx, 8, -32 + bob, 12, -23 + bob, color, 5);
 
-  // 머리
   const hy = -45 + bob;
   circle(ctx, 0, hy, 9, back ? '#1d1820' : '#f0cfa8');
   if (!back) {
@@ -208,7 +186,7 @@ export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: 
     }
   }
   if (cls === 'blade') {
-    ctx.beginPath(); // 머리칼 + 붉은 머리띠
+    ctx.beginPath();
     ctx.arc(0, hy, 9, Math.PI, Math.PI * 2);
     ctx.fillStyle = '#1d1820';
     ctx.fill();
@@ -216,16 +194,14 @@ export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: 
     ctx.fillStyle = '#c23b3b';
     ctx.fillRect(-9, hy - 3, 18, 3);
   } else if (cls === 'archer') {
-    poly(ctx, [-17, hy - 3, 17, hy - 3, 0, hy - 17], '#c9a868'); // 삿갓
+    poly(ctx, [-17, hy - 3, 17, hy - 3, 0, hy - 17], '#c9a868');
   } else {
-    oval(ctx, 0, hy - 6, 15, 3.5, '#1d1820'); // 갓
+    oval(ctx, 0, hy - 6, 15, 3.5, '#1d1820');
     poly(ctx, [-7, hy - 6, 7, hy - 6, 6, hy - 18, -6, hy - 18], '#1d1820');
   }
   ctx.restore();
   ctx.globalAlpha = 1;
 }
-
-// ───────────────────────── 요괴 ─────────────────────────
 
 export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: number, moving: boolean, now: number, angry: boolean): void {
   const ph = moving ? now / 80 : 0;
@@ -237,14 +213,14 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
     ctx.globalAlpha = 0.82;
     if (!drawImageSprite(ctx, type, x, y, flip)) {
       begin(ctx, x, y, flip);
-      const f = Math.sin(now / 300 + x) * 3 - 8; // 둥실 떠 있다
+      const f = Math.sin(now / 300 + x) * 3 - 8;
       const hem: number[] = [-9, -38 + f];
       hem.push(9, -38 + f, 14, -8 + f);
       for (let i = 3; i >= -3; i--) hem.push(i * 4.5, -8 + f + (i % 2 === 0 ? 6 : 0) + Math.sin(now / 150 + i) * 1.5);
       hem.push(-14, -8 + f);
-      poly(ctx, hem, '#dfe9f5'); // 소복
+      poly(ctx, hem, '#dfe9f5');
       circle(ctx, 0, -46 + f, 9, '#eef3f8');
-      poly(ctx, [-10, -50 + f, 10, -50 + f, 12, -26 + f, 6, -28 + f, 5, -44 + f, -5, -44 + f, -6, -28 + f, -12, -26 + f], '#17131c'); // 긴 머리
+      poly(ctx, [-10, -50 + f, 10, -50 + f, 12, -26 + f, 6, -28 + f, 5, -44 + f, -5, -44 + f, -6, -28 + f, -12, -26 + f], '#17131c');
       ctx.fillStyle = eye;
       ctx.fillRect(-4, -47 + f, 3, 2.5);
       ctx.fillRect(1.5, -47 + f, 3, 2.5);
@@ -262,13 +238,13 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
     ctx.fillStyle = '#7a2f14';
     for (const [lx, k] of [[-12, 1], [-6, -1], [6, 1], [12, -1]]) ctx.fillRect(lx - 2 + s * k * 0.6, -9, 4, 9);
     const fl = Math.sin(now / 70) * 2;
-    poly(ctx, [-15, -16, -26, -24 - fl, -21, -15, -28, -10 + fl, -15, -9], '#ffb52e'); // 불꽃 꼬리
+    poly(ctx, [-15, -16, -26, -24 - fl, -21, -15, -28, -10 + fl, -15, -9], '#ffb52e');
     oval(ctx, 0, -14 + idle * 0.5, 16, 8.5, '#d9531e');
-    poly(ctx, [-8, -22, -2, -29 - fl, 2, -22, 7, -27 + fl, 9, -20], '#ffb52e'); // 등의 불꽃
+    poly(ctx, [-8, -22, -2, -29 - fl, 2, -22, 7, -27 + fl, 9, -20], '#ffb52e');
     circle(ctx, 16, -20 + idle * 0.5, 8, '#e2672e');
     poly(ctx, [11, -26, 13, -34, 17, -27], '#7a2f14');
     poly(ctx, [17, -27, 21, -34, 22, -25], '#7a2f14');
-    poly(ctx, [22, -20, 29, -18, 22, -15], '#e2672e'); // 주둥이
+    poly(ctx, [22, -20, 29, -18, 22, -15], '#e2672e');
     ctx.fillStyle = eye;
     ctx.fillRect(17, -23 + idle * 0.5, 3, 2.5);
     ctx.restore();
@@ -280,7 +256,6 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
     if (drawImageSprite(ctx, type, x, y, flip)) return;
     begin(ctx, x, y, flip);
     for (let i = 7; i >= 1; i--) {
-      // 꼬리부터 머리 쪽으로 겹쳐 그려 똬리를 만든다
       const a = i * 0.9 + now / 500;
       circle(ctx, -i * 6 + Math.cos(a) * 6, -10 - Math.abs(Math.sin(a)) * 5 - (7 - i) * 3.2, 5 + (7 - i) * 1.5, i % 2 ? '#2fa37a' : '#27906b');
     }
@@ -288,16 +263,15 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
     line(ctx, 2, -34, 12, hy + 8, '#2fa37a', 15);
     oval(ctx, 16, hy, 15, 11, '#37b88a');
     oval(ctx, 22, hy + 5, 9, 5, '#cfe9c0');
-    poly(ctx, [6, hy - 9, 2, hy - 22, 11, hy - 11], '#e9e2d0'); // 뿔
+    poly(ctx, [6, hy - 9, 2, hy - 22, 11, hy - 11], '#e9e2d0');
     poly(ctx, [14, hy - 10, 14, hy - 24, 20, hy - 10], '#e9e2d0');
-    line(ctx, 29, hy + 2, 40, hy - 4 + Math.sin(now / 200) * 2, '#e9e2d0', 1.5); // 수염
+    line(ctx, 29, hy + 2, 40, hy - 4 + Math.sin(now / 200) * 2, '#e9e2d0', 1.5);
     ctx.fillStyle = eye;
     ctx.fillRect(18, hy - 5, 5, 4);
     ctx.restore();
     return;
   }
 
-  // 잡귀(imp)와 두억시니(ogre): 뿔 달린 두 발 요괴. 두억시니는 크고 몽둥이를 든다.
   const big = type === 'ogre';
   shadow(ctx, x, y, big ? 24 : 13);
   if (drawImageSprite(ctx, type, x, y, flip)) return;
@@ -313,13 +287,13 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
   ctx.fillRect(-7, -9, 5, 9 - Math.max(0, s));
   ctx.fillRect(2, -9, 5, 9 - Math.max(0, -s));
   if (big) {
-    line(ctx, 11, -18 + bob, 21, -40 + bob, '#5b3d20', 6); // 몽둥이
+    line(ctx, 11, -18 + bob, 21, -40 + bob, '#5b3d20', 6);
     circle(ctx, 21, -40 + bob, 5, '#6b4a2a');
   }
   oval(ctx, 0, -18 + bob, 11, 11, body);
   if (big) {
     ctx.fillStyle = '#b8863b';
-    ctx.fillRect(-10, -14 + bob, 20, 5); // 호피 허리옷
+    ctx.fillRect(-10, -14 + bob, 20, 5);
   }
   line(ctx, 9, -22 + bob, 13, -14 + bob, body, 4);
   line(ctx, -9, -22 + bob, -13, -14 + bob, body, 4);
@@ -332,34 +306,28 @@ export function drawMonster(ctx: Ctx, x: number, y: number, type: string, flip: 
   ctx.fillStyle = '#1d1820';
   ctx.fillRect(-4, -29 + bob, 8, 2);
   if (big) {
-    ctx.fillStyle = '#e9e2d0'; // 엄니
+    ctx.fillStyle = '#e9e2d0';
     ctx.fillRect(-4, -31 + bob, 2, 3);
     ctx.fillRect(2, -31 + bob, 2, 3);
   }
   ctx.restore();
 }
 
-// ───────────────────────── 사선(아이소메트릭) 투영 ─────────────────────────
-// 월드 좌표(타일 단위, 서버와 같음)는 그대로 두고 화면에 그릴 때만 마름모 격자로 눕힌다.
-// 월드 (1,0) -> 화면 오른쪽 아래, (0,1) -> 화면 왼쪽 아래. 보는 사람은 +x+y 쪽에서 내려다본다.
-
-export const ISO_W = 64; // 바닥 타일 마름모의 가로(px)
-export const ISO_H = 32; // 바닥 타일 마름모의 세로(px)
-export const WALL_H = 46; // 벽 높이(px)
+export const ISO_W = 64;
+export const ISO_H = 32;
+export const WALL_H = 46;
 export const isoX = (x: number, y: number) => ((x - y) * ISO_W) / 2;
 export const isoY = (x: number, y: number) => ((x + y) * ISO_H) / 2;
-/** 화면 변위(px) -> 월드 변위 */
 export const unIso = (dx: number, dy: number) => ({ x: dx / ISO_W + dy / ISO_H, y: dy / ISO_H - dx / ISO_W });
 
 const hash = (x: number, y: number) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0) % 1000;
 const FLOOR = ['#35303f', '#38333f', '#322d3b', '#363142'];
 const CAP = '#241e30';
-const FACE_L = '#54486a'; // +y 면(화면 왼쪽 아래를 보는 면, 밝음)
-const FACE_R = '#3e3452'; // +x 면(화면 오른쪽 아래를 보는 면, 어두움)
+const FACE_L = '#54486a';
+const FACE_R = '#3e3452';
 
 export type IsoFloor = { canvas: HTMLCanvasElement; ox: number; oy: number };
 
-/** 바닥만 한 장에 그려 둔다. (ox, oy) 가 월드 (0,0) 이 놓이는 캔버스 안 위치. 벽은 인물과 섞어 그려야 해서 따로(drawWall). */
 export function buildIsoFloor(map: GameMap): IsoFloor {
   const ox = map.h * (ISO_W / 2);
   const oy = 2;
@@ -385,13 +353,12 @@ export function buildIsoFloor(map: GameMap): IsoFloor {
       g.fillStyle = FLOOR[h % FLOOR.length];
       g.fill();
       if (map.tint) {
-        g.fillStyle = map.tint; // 판마다 다른 땅 빛깔
+        g.fillStyle = map.tint;
         g.fill();
       }
       g.strokeStyle = 'rgba(0,0,0,0.25)';
       g.lineWidth = 1;
       g.stroke();
-      // 뒤쪽(-x, -y) 벽이 드리우는 그늘
       if (isWall(map, x - 1, y) || isWall(map, x, y - 1) || isWall(map, x - 1, y - 1)) {
         diamond(x, y);
         g.fillStyle = 'rgba(0,0,0,0.28)';
@@ -399,7 +366,7 @@ export function buildIsoFloor(map: GameMap): IsoFloor {
       }
       const [cx, cy] = P(x + 0.5, y + 0.5);
       if (h % 9 === 0) {
-        g.strokeStyle = 'rgba(0,0,0,0.35)'; // 금 간 자국
+        g.strokeStyle = 'rgba(0,0,0,0.35)';
         g.lineWidth = 1.5;
         g.beginPath();
         g.moveTo(cx - 12, cy - 3);
@@ -407,14 +374,13 @@ export function buildIsoFloor(map: GameMap): IsoFloor {
         g.lineTo(cx + 3, cy + 7);
         g.stroke();
       } else if (h % 13 === 0) {
-        g.fillStyle = 'rgba(90,130,80,0.18)'; // 이끼
+        g.fillStyle = 'rgba(90,130,80,0.18)';
         g.beginPath();
         g.ellipse(cx + 4, cy, 14, 6, 0, 0, Math.PI * 2);
         g.fill();
       }
     }
   }
-  // 횃불 빛이 바닥에 번진 자국
   for (const t of torches(map)) {
     const [cx, cy] = P(t.x + 0.5, t.y + 1.4);
     const glow = g.createRadialGradient(cx, cy, 2, cx, cy, ISO_W * 2.2);
@@ -431,14 +397,12 @@ export function buildIsoFloor(map: GameMap): IsoFloor {
   return { canvas: cv, ox, oy };
 }
 
-/** 앞면(+y)이 바닥을 향하는 벽 중 일부에 횃불을 단다 */
 function torches(map: GameMap): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (isWall(map, x, y) && !isWall(map, x, y + 1) && hash(x, y) % 6 === 0) out.push({ x, y });
   return out;
 }
 
-/** 바닥과 맞닿아 화면에 보일 수 있는 벽 칸 목록 */
 export function edgeWalls(map: GameMap): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   for (let y = 0; y < map.h; y++)
@@ -451,7 +415,6 @@ export function edgeWalls(map: GameMap): { x: number; y: number }[] {
   return out;
 }
 
-/** 벽 한 칸을 입체 블록으로. (sx, sy) = 그 칸 월드 (tx,ty) 꼭짓점(마름모 맨 위)의 화면 위치 */
 export function drawWall(ctx: Ctx, map: GameMap, tx: number, ty: number, sx: number, sy: number, now: number, alpha: number): void {
   const hw = ISO_W / 2;
   const hh = ISO_H / 2;
@@ -468,7 +431,6 @@ export function drawWall(ctx: Ctx, map: GameMap, tx: number, ty: number, sx: num
   const openX = !isWall(map, tx + 1, ty);
   const face = (a: number[], b: number[], color: string) => {
     poly(ctx, [a[0], a[1], b[0], b[1], b[0], b[1] - H, a[0], a[1] - H], color);
-    // 벽돌 줄눈
     ctx.strokeStyle = 'rgba(0,0,0,0.3)';
     for (let r = 1; r < 3; r++) {
       const k = (H * r) / 3;
@@ -484,7 +446,6 @@ export function drawWall(ctx: Ctx, map: GameMap, tx: number, ty: number, sx: num
       ctx.lineTo(mx, my - k + H / 3);
       ctx.stroke();
     }
-    // 아래쪽 어둡게
     const grad = ctx.createLinearGradient(0, Math.min(a[1], b[1]) - H * 0.4, 0, Math.max(a[1], b[1]));
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(1, 'rgba(0,0,0,0.38)');
@@ -500,12 +461,10 @@ export function drawWall(ctx: Ctx, map: GameMap, tx: number, ty: number, sx: num
   };
   if (openY) face(Wp, S, FACE_L);
   if (openX) face(S, E, FACE_R);
-  // 윗면
   poly(ctx, [N[0], N[1] - H, E[0], E[1] - H, S[0], S[1] - H, Wp[0], Wp[1] - H], CAP);
   if (openY) line(ctx, Wp[0], Wp[1] - H, S[0], S[1] - H, '#6e5f8a', 1.5);
   if (openX) line(ctx, S[0], S[1] - H, E[0], E[1] - H, '#5a4d72', 1.5);
 
-  // 횃불
   if (openY && h % 6 === 0) {
     const cx = (Wp[0] + S[0]) / 2;
     const cy = (Wp[1] + S[1]) / 2 - H * 0.55;

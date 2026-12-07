@@ -1,5 +1,3 @@
-// 전송 계층. 게임 서버/클라이언트는 Conn 인터페이스만 안다.
-// 지금은 메모리 직결(테스트용)과 TCP 두 가지. 스팀 출시 때는 Steam 네트워킹용 Conn 을 하나 더 만들면 된다.
 import net from 'node:net';
 
 export type Conn = {
@@ -9,7 +7,6 @@ export type Conn = {
   close(): void;
 };
 
-/** 같은 프로세스 안에서 서로 연결된 한 쌍. 실제 전송처럼 JSON 직렬화를 거친다. */
 export function loopbackPair(): [Conn, Conn] {
   const make = () => ({ msg: (_m: unknown) => {}, close: () => {}, open: true });
   const a = make();
@@ -37,7 +34,6 @@ export function loopbackPair(): [Conn, Conn] {
 
 const MAX_LINE = 256 * 1024;
 
-/** TCP 소켓 -> Conn. 한 줄에 JSON 하나. */
 function wrapSocket(socket: net.Socket): Conn {
   let onMsg = (_m: unknown) => {};
   let onClose = () => {};
@@ -46,7 +42,7 @@ function wrapSocket(socket: net.Socket): Conn {
   socket.setEncoding('utf8');
   socket.on('data', (chunk: string) => {
     buf += chunk;
-    if (buf.length > MAX_LINE) return void socket.destroy(); // 비정상적으로 큰 메시지
+    if (buf.length > MAX_LINE) return void socket.destroy();
     let i: number;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i);
@@ -54,7 +50,7 @@ function wrapSocket(socket: net.Socket): Conn {
       try {
         onMsg(JSON.parse(line));
       } catch {
-        return void socket.destroy(); // JSON 이 아니면 끊는다
+        return void socket.destroy();
       }
     }
   });

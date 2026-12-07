@@ -6,6 +6,7 @@ import { basename, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MONSTERS } from '../src/data/content.ts';
 import { PASSIVES, STAGES, WEAPONS } from '../src/data/saga.ts';
+import { codeFiles, forbiddenComments, repoPath } from './comments.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const VAULT = join(ROOT, '세계관');
@@ -121,6 +122,10 @@ const checks: Record<string, Check> = {
       }
       return bad;
     },
+  },
+  'no-comments': {
+    why: '주석은 쓰지 않는다. 설명이 필요하면 이름을 바꾸거나 구조를 고치고, 두루 걸친 약속은 CLAUDE.md 에 적는다. 실행 도구 맨 위의 사용법만 남긴다. 지우려면 node tools/comments.ts --strip',
+    run: () => codeFiles().flatMap((p) => forbiddenComments(repoPath(p), read(p)).map((c) => `${repoPath(p)}:${c.line} ${c.text.slice(0, 50)}`)),
   },
   'rule-table': {
     why: '규칙마다 그것을 지키게 하는 장치가 있다. 표에만 있고 장치가 없는 규칙, 장치만 있고 표에 없는 규칙을 남기지 않는다.',

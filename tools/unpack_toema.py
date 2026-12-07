@@ -27,7 +27,6 @@ ROLE = {
     "006": "세이브",
 }
 
-# 실행 파일이 맵 다음에 타일 이름을 읽는다.
 TILESET = {}
 for name in (
     [f"a{i}" for i in range(1, 16)] + [f"t{i}" for i in range(1, 5)]

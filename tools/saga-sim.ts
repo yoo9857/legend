@@ -36,7 +36,7 @@ const started = performance.now();
 let ticks = 0;
 let worst = 0;
 for (let n = 1; n <= runs; n++) {
-  for (let t = 0; t < 40; t++) tickAll(); // 마을에서 능력치, 장비 정리
+  for (let t = 0; t < 40; t++) tickAll();
   const stage = unlockedStage(server.world);
   bots[0].start(stage);
   result = undefined;

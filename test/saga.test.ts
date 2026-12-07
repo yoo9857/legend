@@ -32,7 +32,6 @@ test('사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 
     assert.equal(def.up.length, WEAPON_MAX - 1, `${id}: 단계 수`);
     const top = weaponStat(id, WEAPON_MAX);
     assert.ok(top.mult > weaponStat(id, 1).mult && (def.kind === 'orbit' || top.cd > 0.2), `${id}: 끝 단계 수치`);
-    // 합: 짝 심법이 있고, 합쳐진 무공은 같은 갈래이며 끝 단계보다 세다
     const ev = def.evolve;
     assert.ok(ev && PASSIVES[ev.with] && WEAPONS[ev.to]?.evolved, `${id}: 합의 짝`);
     const merged = weaponStat(ev.to, 1);
@@ -124,7 +123,7 @@ test('판: 요괴가 몰려오고, 무공이 저절로 나가 처치하면 구�
   startStage(w, 1);
   let peak = 0;
   for (let t = 0; t < 20 * 40 && w.run; t++) {
-    p.hp = p.maxHp; // 이 시험에서는 쓰러지지 않게 한다
+    p.hp = p.maxHp;
     if (p.run) while (p.run.choices.length) pickUpgrade(w, p.id, 0);
     step(w, DT);
     peak = Math.max(peak, w.monsters.size);
@@ -159,7 +158,6 @@ test('레벨업: 선택지가 뜨면 세계가 멈추고, 고르면 적용되고
   else assert.equal(r.passives[key], 1);
   step(w, DT);
   assert.ok((w.run?.time ?? 0) > (frozen ?? 0), '고른 뒤에도 멈춰 있음');
-  // 기다려 주는 시간이 지나면 저절로 고른다
   const id2 = w.nextId++;
   w.drops.set(id2, { id: id2, pos: { ...p.pos }, kind: 'exp', amount: runNeed(2) + 1 });
   p.hp = p.maxHp;
@@ -220,7 +218,7 @@ test('패배: 모두 쓰러지면 판이 끝나고, 버틴 만큼만 받으며 �
   const p = addPlayer(w, 'hero', 'archer');
   startStage(w, 1);
   for (let t = 0; t < 20 * 30; t++) {
-    p.hp = p.maxHp; // 정해 둔 때까지는 버틴다
+    p.hp = p.maxHp;
     step(w, DT);
   }
   assert.ok(w.run && p.run, '판이 먼저 끝남');
@@ -302,7 +300,6 @@ test('온라인 흐름: 봇이 1편을 넘기고, 다시 접속하면 키운 인
   assert.equal(p.gold, before.gold);
   assert.equal(p.bag.length + Object.keys(p.equip).length, before.bag.length + Object.keys(before.equip).length);
   assert.equal(c2.you?.cleared, 1);
-  // 다른 역할은 다른 인물이다
   const [a3, b3] = loopbackPair();
   again.accept(a3);
   new GameClient(b3).join('봇', 'archer');

@@ -1,4 +1,3 @@
-# Downscale sprites (2x -> 1x, trimmed), write public/assets/env/*, and generate TS data modules.
 import json, os, shutil
 import numpy as np
 from PIL import Image
@@ -26,7 +25,6 @@ for key in used:
 for c in G['chunks']:
     shutil.copy(f'{ROOT}/out/ground/ground_{c}.jpg', f'{ENV}/ground_{c}.jpg')
 
-# ---- village-data.ts ----
 ground = np.array(L['ground']); blocked = np.array(L['blocked'], bool)
 code = (ground * 2 + (~blocked).astype(int)).ravel()
 runs = []; prev = code[0]; n = 0

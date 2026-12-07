@@ -1,10 +1,7 @@
-// 손으로 만든 맵(지상 마을 서관진)의 그림: 미리 구운 바닥 이미지 조각 + 건물·나무 같은 장식물 스프라이트.
-// 그림은 3D 에셋을 블렌더에서 2:1 아이소메트릭(30°)으로 렌더해 public/assets/env/ 에 넣은 것이다.
-// 무작위 던전은 이 파일을 쓰지 않는다(기존 코드 그림 그대로).
 import type { GameMap, MapProp } from '../sim/map.ts';
 import { ENV_GROUND, ENV_SPRITES } from './env-sprites.ts';
 
-const images = new Map<string, HTMLImageElement | null>(); // null = 불러오는 중
+const images = new Map<string, HTMLImageElement | null>();
 
 function image(path: string): HTMLImageElement | undefined {
   const got = images.get(path);
@@ -17,10 +14,6 @@ function image(path: string): HTMLImageElement | undefined {
   return undefined;
 }
 
-/**
- * 바닥: 월드 (0,0) 이 화면 (zx, zy) 에 오도록 미리 구운 조각을 깐다. 화면 밖 조각은 불러오지도 않는다.
- * 바닥 이미지 좌표계는 sprites.ts 의 buildIsoFloor 와 같다(가로 원점 ox = 맵 높이 × 32).
- */
 export function drawEnvGround(ctx: CanvasRenderingContext2D, zx: number, zy: number, W: number, H: number): void {
   const { chunk, ox, oy, chunks } = ENV_GROUND;
   const bx = zx - ox;
@@ -37,11 +30,6 @@ export function drawEnvGround(ctx: CanvasRenderingContext2D, zx: number, zy: num
 
 type Sprite = { depth: number; draw: () => void };
 
-/**
- * 장식물 스프라이트 목록. 깊이(x + y) 순으로 인물과 섞어 그린다.
- * layer 0(다리, 뼈 무더기처럼 바닥에 붙은 것)은 under 로 따로 돌려줘 인물보다 먼저 그린다.
- * me: 내 캐릭터의 화면 위치와 깊이. 내 앞을 가리는 건물·나무는 반투명하게 한다.
- */
 export function envSprites(
   ctx: CanvasRenderingContext2D,
   map: GameMap,
@@ -76,5 +64,4 @@ function drawProp(ctx: CanvasRenderingContext2D, p: MapProp, x: number, y: numbe
   ctx.globalAlpha = 1;
 }
 
-/** 미니맵 바닥 색(바닥 종류 번호 순서는 village-data 생성 스크립트와 같다) */
 export const GROUND_MINI_COLOR = ['#4a4e34', '#7a6548', '#70604a', '#807a70', '#463a2c', '#2b4a5e', '#2c3a26', '#45303f', '#5c4c30'];

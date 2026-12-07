@@ -1,7 +1,3 @@
-// 자동 생성 파일 — 직접 고치지 말 것. (만든 곳: 마을 맵 생성 스크립트 emit.py)
-// 마을 장식물 그림 public/assets/env/<이름>.png 의 크기와 원점.
-// [너비, 높이, 원점 x, 원점 y, 층(0 = 바닥에 붙어 인물보다 먼저 그림, 1 = 깊이 순)]
-// 원점 = 3D 에셋의 바닥 중심이 그림에서 놓이는 픽셀. 1칸(1m) = 마름모 64×32 px 기준.
 export const ENV_SPRITES: Record<string, [number, number, number, number, number]> = {
   bld_compound_gate_r0: [596, 446, 297.9, 297.4, 1],
   bld_forge_r270: [360, 296, 179.5, 206.6, 1],
@@ -72,7 +68,6 @@ export const ENV_SPRITES: Record<string, [number, number, number, number, number
   veg_grass_clump_r90: [66, 51, 37.9, 39.3, 1],
 };
 
-/** 미리 구운 바닥 조각: public/assets/env/ground_<x>_<y>.jpg, 한 변 chunk px. 좌표계는 sprites.ts buildIsoFloor 와 같다. */
 export const ENV_GROUND = {
   chunk: 1024,
   ox: 5120,

@@ -25,9 +25,8 @@ const lan = args.includes('--lan');
 const port = Number(process.env.PORT ?? 8080);
 const seed = Date.now() % 1_000_000;
 const saga = !args.includes('--classic');
-const startFloor = !saga && args.includes('--dungeon') ? 1 : 0; // 0 = 지상 마을 서관진
+const startFloor = !saga && args.includes('--dungeon') ? 1 : 0;
 
-// 화면 코드(TypeScript)를 브라우저가 읽을 수 있는 한 파일로 묶는다
 const bundle = await build({
   entryPoints: [fileURLToPath(new URL('./client/main.ts', import.meta.url))],
   bundle: true,
@@ -45,13 +44,11 @@ const web = http.createServer((req, res) => {
   } else if (path === '/game.js') {
     res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(js);
   } else if (/^\/assets\/([a-z0-9_-]+\/)?[a-z0-9_-]+\.png$/.test(path)) {
-    // 직접 만든 그림: public/assets/<이름>.png 또는 <이름>/<동작>_<방향>_<프레임>.png (규칙은 그 폴더의 읽어보기.txt)
     readFile(fileURLToPath(new URL('../public' + path, import.meta.url))).then(
       (buf) => res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }).end(buf),
       () => res.writeHead(404).end(),
     );
   } else if (/^\/assets\/env\/[a-z0-9_-]+\.jpg$/.test(path)) {
-    // 마을 바닥 조각 이미지 (public/assets/env/ground_<x>_<y>.jpg)
     readFile(fileURLToPath(new URL('../public' + path, import.meta.url))).then(
       (buf) => res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' }).end(buf),
       () => res.writeHead(404).end(),
@@ -61,12 +58,10 @@ const web = http.createServer((req, res) => {
   }
 });
 
-// LEGEND_SAVES: 저장 파일 자리를 바꾼다(화면 검증 도구가 진짜 저장을 건드리지 않게)
 const store = fileStore(process.env.LEGEND_SAVES ?? fileURLToPath(new URL('../saves/profiles.json', import.meta.url)));
 const server = new GameServer(seed, startFloor, { saga, store });
 attachWs(web, (conn) => server.accept(conn));
 
-// 동료 봇: 서버 안에서 직접 접속시킨다
 const classes: ClassId[] = ['archer', 'mystic', 'blade'];
 const bots = Array.from({ length: botCount }, (_, i) => {
   const [a, b] = loopbackPair();
@@ -76,7 +71,7 @@ const bots = Array.from({ length: botCount }, (_, i) => {
   return c;
 });
 setInterval(() => {
-  if (server.playerCount > bots.length) for (const b of bots) b.sendInput(botThink(b)); // 사람이 있을 때만 움직인다
+  if (server.playerCount > bots.length) for (const b of bots) b.sendInput(botThink(b));
 }, 1000 / TICK_RATE);
 
 server.start();

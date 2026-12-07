@@ -1,4 +1,3 @@
-# Bake iso 2:1 ground for the village map into 1024px JPG chunks (same pixel space as buildIsoFloor).
 import json, math, os, sys
 import numpy as np
 from PIL import Image
@@ -14,14 +13,14 @@ OUTD = f'{ROOT}/out/ground'; os.makedirs(OUTD, exist_ok=True)
 TEX = '/workspace/legend-env/v2/textures'
 NT = 9
 GRASS, ROAD, YARD, STONE, MUD, WATER, FOREST, CURSED, FIELD = range(9)
-LIGHT = np.array([-0.447 * 0.707, 0.894 * 0.707, 0.707])  # toward light, game xy (y down) + z
+LIGHT = np.array([-0.447 * 0.707, 0.894 * 0.707, 0.707])
 
 def load_tex(name, meters, px_per_m=72):
     n = int(meters * px_per_m)
     b = np.asarray(Image.open(f'{TEX}/{name}/basecolor.jpg').convert('RGB').resize((n, n), Image.LANCZOS), np.float32) / 255
     ao = np.asarray(Image.open(f'{TEX}/{name}/ao.jpg').convert('L').resize((n, n), Image.LANCZOS), np.float32) / 255
     nm = np.asarray(Image.open(f'{TEX}/{name}/normal.jpg').convert('RGB').resize((n, n), Image.LANCZOS), np.float32) / 255 * 2 - 1
-    nm[..., 1] *= -1  # OpenGL green-up -> image y-down
+    nm[..., 1] *= -1
     nm /= np.linalg.norm(nm, axis=2, keepdims=True) + 1e-6
     shade = np.clip(nm @ LIGHT, 0, 1)
     col = b * (0.35 + 0.65 * ao[..., None]) * (0.55 + 0.75 * shade[..., None])
@@ -39,13 +38,11 @@ T[CURSED] = tint(load_tex('ground_mud', 2.6), (0.72, 0.58, 0.74))
 T[FIELD] = load_tex('ground_mud', 3.0)
 T[WATER] = T[MUD]
 
-# weight fields (sub-res), soft blend
 wts = []
 for t in range(NT):
     m = (gsub == t).astype(np.float32)
     wts.append(gaussian_filter(m, 1.1 if t in (ROAD, STONE, WATER) else 1.8))
 wts = np.stack(wts)
-# large-scale macro variation + shadows at sub-res
 rngn = np.random.default_rng(3)
 macro = gaussian_filter(rngn.random(gsub.shape).astype(np.float32), 22); macro = (macro - macro.mean()) / (macro.std() + 1e-6)
 fine = gaussian_filter(rngn.random(gsub.shape).astype(np.float32), 3); fine = (fine - fine.mean()) / (fine.std() + 1e-6)
@@ -58,7 +55,6 @@ for key, px, py in L['props']:
     if obj.startswith('veg_grass') or obj in ('prop_crows', 'prop_bones_skulls', 'prop_bridge_stone', 'prop_bridge_wood'): continue
     b = m['bbox_game']; hgt = min(m['height'], 9)
     if obj.startswith(('prop_tree', 'prop_bamboo', 'veg_bush')):
-        # canopy blob offset by height
         rx, ry = (b[2] - b[0]) / 2 * 0.8, (b[3] - b[1]) / 2 * 0.8
         off = hgt * 0.55
         cx, cy = px + sdir[0] * off, py + sdir[1] * off
@@ -69,7 +65,6 @@ for key, px, py in L['props']:
         d = ((xx / S - cx) / max(rx, .3)) ** 2 + ((yy / S - cy) / max(ry, .3)) ** 2
         shadow[yy, xx] = np.maximum(shadow[yy, xx], np.clip(1.2 - d, 0, 1) * 0.75)
         continue
-    # solid: sweep footprint bbox along light dir
     steps = int(min(hgt, 7) * 0.8 * S) + 1
     for k in range(steps):
         o = k / S
@@ -79,7 +74,6 @@ for key, px, py in L['props']:
         if x1 > x0 and y1 > y0:
             shadow[y0:y1, x0:x1] = np.maximum(shadow[y0:y1, x0:x1], 0.85 - 0.35 * k / steps)
 shadow = gaussian_filter(shadow, 2.2)
-# ambient occlusion near blocked border forest
 bl_sub = np.kron(blocked & (np.array(L['ground']) != WATER), np.ones((S, S))).astype(np.float32)
 aoc = gaussian_filter(bl_sub, 5)
 
@@ -122,10 +116,8 @@ for cy in range(math.ceil(CHh / CH)):
         col *= (1 + 0.10 * mac + 0.04 * fn)[..., None]
         col *= (1 - 0.5 * samp(shadow))[..., None]
         col *= (1 - 0.45 * np.clip(samp(aoc), 0, 1))[..., None]
-        # dusk grade
         col = col * np.array([0.92, 0.86, 0.82], np.float32)
         col = np.clip(col, 0, 1) ** 1.05
-        # outside map -> background
         bg = np.array([7, 6, 10], np.float32) / 255
         edge = np.clip(np.minimum.reduce([wx + 0.5, wy + 0.5, W + 0.5 - wx, H + 0.5 - wy]) / 3, 0, 1)
         col = col * edge[..., None] + bg * (1 - edge[..., None])

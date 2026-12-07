@@ -1,6 +1,3 @@
-// 게임 화면(브라우저). 엔진 없이 Canvas 2D 로 직접 그린다.
-// 하는 일은 세 가지뿐: ① 서버가 보낸 상태를 그린다 ② 조작을 서버로 보낸다 ③ 가방 창을 띄운다.
-// 게임 규칙은 여기 없다(전부 서버). 그림은 임시 도형이며 나중에 스프라이트로 교체한다.
 import { CLASSES, MONSTERS, SKILLS, itemScore } from '../data/content.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
@@ -23,7 +20,7 @@ const RARITY_COLOR = ['#dddddd', '#6fb7ff', '#c98bff', '#ffb347'];
 const STAT_NAME: Record<StatKey, string> = { might: '근력', vigor: '체력', mind: '영력', agility: '민첩' };
 const SLOT_NAME: Record<Slot, string> = { weapon: '무기', armor: '방어구', charm: '장신구' };
 const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';
-const FX_COLOR = ['#e8c15a', '#6fcf7a', '#6fb7ff', '#ff6a5a']; // 검, 활, 주, 요괴
+const FX_COLOR = ['#e8c15a', '#6fcf7a', '#6fb7ff', '#ff6a5a'];
 const MAX_FLOATERS = 70;
 
 const el = (id: string) => document.getElementById(id) as HTMLElement;
@@ -47,8 +44,8 @@ let drawnMap: GameMap | undefined;
 let floor: IsoFloor | undefined;
 let walls: { x: number; y: number }[] = [];
 let miniCanvas: HTMLCanvasElement | undefined;
-let miniScale = 3; // 미니맵 1칸 = 몇 px (큰 마을 맵은 1)
-const faceDir = new Map<number, number>(); // 요괴가 마지막으로 향한 좌우 방향
+let miniScale = 3;
+const faceDir = new Map<number, number>();
 let cam = { x: 0, y: 0 };
 let banner = { text: '', born: -1e9 };
 let toast = { text: '', born: -1e9 };
@@ -57,15 +54,13 @@ let bagOpen = false;
 let bagKey = '';
 let hubOpen = true;
 let hubKey = '';
-let levelKey = ''; // 지금 펴 놓은 레벨업 선택지
-let pickedKey = ''; // 이미 고른 선택지(서버가 받아들일 때까지 다시 펴지 않는다)
+let levelKey = '';
+let pickedKey = '';
 let story = { title: '', lines: [] as string[], born: -1e9 };
 let leaveAsked = -1e9;
 const floaters: Floater[] = [];
 const effects: Effect[] = [];
 const lastPos = new Map<number, { x: number; y: number }>();
-
-// ───────────────────────── 접속 ─────────────────────────
 
 function connectWs(url: string): Promise<Conn> {
   return new Promise((resolve, reject) => {
@@ -115,17 +110,15 @@ async function join(name: string, cls: ClassId): Promise<void> {
 for (const btn of document.querySelectorAll<HTMLButtonElement>('.cls')) {
   btn.addEventListener('click', () => join((el('name') as HTMLInputElement).value, btn.dataset.cls as ClassId));
 }
-const auto = new URLSearchParams(location.search).get('auto'); // ?auto=blade : 선택 화면 생략(시험용)
+const auto = new URLSearchParams(location.search).get('auto');
 if (auto && auto in CLASSES) join(new URLSearchParams(location.search).get('name') ?? '퇴마사', auto as ClassId);
-const demo = new URLSearchParams(location.search).has('demo'); // ?auto=blade&demo : 자동 플레이(시연, 화면 점검용)
-
-// ───────────────────────── 서버 상태 수신 ─────────────────────────
+const demo = new URLSearchParams(location.search).has('demo');
 
 function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   const now = performance.now();
   const pos = new Map<number, { x: number; y: number }>();
   for (const e of [...snap.players, ...snap.monsters, ...snap.projectiles]) pos.set(e.id, { x: e.x, y: e.y });
-  prev = curr && curr.snap.floor === snap.floor ? curr : undefined; // 층이 바뀌면 보간하지 않는다
+  prev = curr && curr.snap.floor === snap.floor ? curr : undefined;
   curr = { snap, time: now, pos };
 
   for (const ev of events) {
@@ -170,7 +163,6 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   for (const [id, p] of pos) lastPos.set(id, p);
   if (lastPos.size > 2000) lastPos.clear();
 
-  // 내 행동의 타격 범위 표시: 재사용 시간이 새로 돌기 시작한 순간 = 방금 썼다는 뜻
   const you = client?.you;
   const me = snap.players.find((p) => p.id === client?.id);
   if (you && me && !snap.run) {
@@ -191,8 +183,6 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   renderLevelUp();
 }
 
-// ───────────────────────── 사가 모드의 창: 출정, 레벨업 선택, 판 결과 ─────────────────────────
-
 function node(tag: string, text: string, cls: string, parent: HTMLElement): HTMLElement {
   const n = document.createElement(tag);
   n.textContent = text;
@@ -201,7 +191,6 @@ function node(tag: string, text: string, cls: string, parent: HTMLElement): HTML
   return n;
 }
 
-/** 마을(거점)의 출정 창: 열 편 가운데 열린 편을 골라 판을 연다. 포가 화로에서 장비를 벼린다. */
 function renderHub(snap: Snapshot): void {
   const you = client?.you;
   const show = snap.saga && !snap.run && hubOpen && !!you;
@@ -232,7 +221,6 @@ function renderHub(snap: Snapshot): void {
   node('div', 'M 창 여닫기 · I 가방과 능력치 · 판에서 얻은 수련 경험, 금화, 장비는 남는다', 'dim', hubBox);
 }
 
-/** 판 안 레벨업: 셋 가운데 하나. 고르는 동안 세계가 멈춘다. */
 function renderLevelUp(): void {
   const run = client?.you?.run;
   const key = run && run.choices.length ? `${run.level}:${run.choices.join()}:${run.weapons.map((w) => w.lv).join('')}` : '';
@@ -294,8 +282,6 @@ function showResult(ev: Extract<GameEvent, { e: 'result' }>): void {
   hubKey = '';
 }
 
-// ───────────────────────── 조작 ─────────────────────────
-
 const keys = new Set<string>();
 const mouse = { x: 0, y: 0, left: false, right: false };
 
@@ -310,7 +296,7 @@ addEventListener('keydown', (e) => {
   }
   const saga = curr?.snap.saga ?? false;
   if (e.code === 'KeyH' && !e.repeat && client.floor > 0 && !saga) {
-    client.recall(); // 일행 전체가 지상 마을로 돌아간다
+    client.recall();
     toast = { text: '마을로 귀환합니다', born: performance.now() };
   }
   if (saga && !e.repeat) {
@@ -325,7 +311,6 @@ addEventListener('keydown', (e) => {
       hubKey = '';
     }
     if (e.code === 'KeyH' && curr?.snap.run) {
-      // 판 접기는 두 번 눌러야 한다(잘못 누름 방지)
       if (now - leaveAsked < 2500) client.leave();
       else toast = { text: '판을 접으려면 H 를 한 번 더 (버틴 만큼만 받는다)', born: now };
       leaveAsked = now;
@@ -355,22 +340,18 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 setInterval(() => {
   if (!client || !curr) return;
   if (demo) {
-    // 시연: 마을에 있으면 열린 편 가운데 가장 높은 편(또는 ?stage=N)으로 바로 나선다
     if (curr.snap.saga && !curr.snap.run && curr.snap.tick % 40 === 0) client.start(Number(new URLSearchParams(location.search).get('stage')) || Math.min(STAGE_COUNT, (client.you?.cleared ?? 0) + 1));
     return client.sendInput(botThink(client));
   }
-  // 키와 마우스는 화면 방향 기준. 사선 화면이라 월드 방향으로 되돌려(unIso) 서버에 보낸다.
   const kx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   const ky = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
   const mv = unIso(kx * ISO_W, ky * ISO_W * 0.5);
   const ml = Math.hypot(mv.x, mv.y) || 1;
-  const aim = unIso(mouse.x - canvas.width / 2, mouse.y - (canvas.height / 2 - 20)); // 내 캐릭터는 항상 화면 중앙, 몸통 높이에서 겨눈다
+  const aim = unIso(mouse.x - canvas.width / 2, mouse.y - (canvas.height / 2 - 20));
   const al = Math.hypot(aim.x, aim.y) || 1;
   const skill = keys.has('KeyQ') || mouse.right ? 1 : keys.has('KeyE') || keys.has('Space') ? 2 : 0;
   client.sendInput({ mx: mv.x / ml, my: mv.y / ml, ax: aim.x / al, ay: aim.y / al, attack: mouse.left, skill });
 }, TICK_MS);
-
-// ───────────────────────── 가방 / 능력치 창 ─────────────────────────
 
 function describe(it: Item): string {
   const parts: string[] = [];
@@ -385,7 +366,7 @@ function renderBag(): void {
   if (!you) return;
   const key = JSON.stringify([you.base, you.statPoints, you.equip, you.bag, you.atk, you.def, you.gold]);
   const saga = curr?.snap.saga ?? false;
-  if (key === bagKey) return; // 바뀐 게 없으면 다시 그리지 않는다(버튼 클릭이 씹히지 않게)
+  if (key === bagKey) return;
   bagKey = key;
   bagBox.textContent = '';
   const add = (tag: string, text: string, cls = '', parent: HTMLElement = bagBox) => {
@@ -422,7 +403,6 @@ function renderBag(): void {
     btn.style.color = RARITY_COLOR[it.rarity];
     btn.addEventListener('click', () => client?.equip(it.id));
     if (saga) {
-      // 오른쪽 누름 = 판다
       btn.title = `오른쪽 누름: 금화 ${sellPrice(it)} 에 판다`;
       btn.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -432,8 +412,6 @@ function renderBag(): void {
   }
   if (saga && you.bag.length) add('div', '왼쪽 누름 착용 · 오른쪽 누름 판매', 'dim');
 }
-
-// ───────────────────────── 맵 그림(층이 바뀔 때 한 번만 그려 둔다) ─────────────────────────
 
 function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
   const s = (miniScale = map.w > 100 ? 1 : 3);
@@ -453,8 +431,6 @@ function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
     }
   return cv;
 }
-
-// ───────────────────────── 그리기 ─────────────────────────
 
 function resize(): void {
   canvas.width = innerWidth;
@@ -494,7 +470,6 @@ function frame(now: number): void {
   const map = c.map;
   if (map !== drawnMap) {
     drawnMap = map;
-    // 손으로 만든 맵(마을)은 미리 구운 바닥 이미지와 장식물을 쓰고, 던전식 벽 블록은 그리지 않는다
     floor = map.props ? undefined : buildIsoFloor(map);
     walls = map.props ? [] : edgeWalls(map);
     if (map.name) banner = { text: map.name, born: now };
@@ -502,7 +477,6 @@ function frame(now: number): void {
     miniCanvas = buildMiniCanvas(map);
   }
 
-  // 서버는 초당 20번만 알려 주므로, 직전 상태와 지금 상태 사이를 부드럽게 이어 그린다(보간)
   const a = Math.min(1, (now - f.time) / TICK_MS);
   const at = (e: { id: number; x: number; y: number }) => {
     const p = prev?.pos.get(e.id);
@@ -510,10 +484,8 @@ function frame(now: number): void {
   };
   const me = snap.players.find((p) => p.id === c.id);
   if (me) cam = at(me);
-  // 월드 -> 화면(사선 투영). 내 캐릭터 발밑이 화면 중앙.
   const sx = (x: number, y: number) => Math.round(isoX(x - cam.x, y - cam.y) + W / 2);
   const sy = (x: number, y: number) => Math.round(isoY(x - cam.x, y - cam.y) + H / 2);
-  /** 월드 좌표계(바닥 평면)에서 도형을 그린다. 원은 바닥에 누운 타원이 된다. */
   const onGround = (wx: number, wy: number, draw: () => void) => {
     ctx.save();
     ctx.translate(sx(wx, wy), sy(wx, wy));
@@ -521,7 +493,6 @@ function frame(now: number): void {
     draw();
     ctx.restore();
   };
-  /** 바닥 평면의 경로만 만든다(선 굵기는 화면 px 그대로 쓰려고 변환을 풀고 칠한다) */
   const groundPath = (wx: number, wy: number, build: () => void) => {
     ctx.save();
     ctx.translate(sx(wx, wy), sy(wx, wy));
@@ -530,7 +501,6 @@ function frame(now: number): void {
     build();
     ctx.restore();
   };
-  /** 월드 방향 -> 화면 방향 */
   const toScreenDir = (dx: number, dy: number) => ({ x: isoX(dx, dy), y: isoY(dx, dy) });
 
   if (floor) ctx.drawImage(floor.canvas, sx(0, 0) - floor.ox, sy(0, 0) - floor.oy);
@@ -538,7 +508,6 @@ function frame(now: number): void {
   const env = map.props ? envSprites(ctx, map, sx, sy, W, H, me ? { x: W / 2, y: H / 2, depth: cam.x + cam.y } : undefined) : undefined;
   if (env) for (const u of env.under) u.draw();
 
-  // 출구
   if (!snap.saga) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 300);
     const col = snap.open ? '120,230,255' : '255,80,80';
@@ -558,7 +527,6 @@ function frame(now: number): void {
     text(snap.open ? (snap.floor === VILLAGE_FLOOR ? '지하 입구' : '출구') : '봉인됨', sx(map.exit.x, map.exit.y), sy(map.exit.x, map.exit.y) + 5, 14, '#ffffff', 'center');
   }
 
-  // 공격 예고: 바닥의 붉은 원 = 곧 그 범위를 친다. 원 밖으로 피하면 빗나간다.
   for (const m of snap.monsters) {
     if (m.state !== 'windup') continue;
     const def = MONSTERS[m.type];
@@ -572,7 +540,6 @@ function frame(now: number): void {
     ctx.stroke();
   }
 
-  // 벽, 전리품, 요괴, 플레이어를 한데 모아 먼 쪽(x+y 가 작은 쪽)부터 그린다. 그래야 앞의 것이 뒤의 것을 가린다.
   const sprites: { depth: number; draw: () => void }[] = [];
   const movedFrom = (e: { id: number; x: number; y: number }) => {
     const b = prev?.pos.get(e.id);
@@ -586,7 +553,6 @@ function frame(now: number): void {
     const y = sy(w.x, w.y);
     if (x < -ISO_W || x > W + ISO_W || y < -ISO_H * 2 || y > H + WALL_H + ISO_H) continue;
     const depth = w.x + w.y + 1;
-    // 내 캐릭터 앞을 가리는 벽은 반투명하게(사선 화면에서 벽 뒤에 숨어 안 보이는 일을 막는다)
     const hides = me && depth > meDepth && Math.abs(x - W / 2) < ISO_W * 1.1 && y - WALL_H < H / 2 && y + ISO_H > H / 2 - 70 && depth - meDepth < 4;
     sprites.push({ depth, draw: () => drawWall(ctx, map, w.x, w.y, x, y, now, hides ? 0.35 : 1) });
   }
@@ -595,7 +561,6 @@ function frame(now: number): void {
   for (const d of snap.drops) {
     if (!onScreen(sx(d.x, d.y), sy(d.x, d.y), 30)) continue;
     if (d.kind === 'exp') {
-      // 경험 구슬: 수가 많으므로 가볍게 그린다
       sprites.push({
         depth: d.x + d.y,
         draw: () => {
@@ -652,11 +617,11 @@ function frame(now: number): void {
     const p = at(m);
     if (!onScreen(sx(p.x, p.y), sy(p.x, p.y), 160)) continue;
     const mv = movedFrom(m);
-    const smx = toScreenDir(mv.dx, mv.dy).x; // 좌우 뒤집기는 화면 기준
+    const smx = toScreenDir(mv.dx, mv.dy).x;
     if (Math.abs(smx) > 0.3) faceDir.set(m.id, Math.sign(smx));
-    const look = def.look ?? m.type; // 우두머리는 요괴 그림을 빌려 크기와 빛깔만 바꾼다
+    const look = def.look ?? m.type;
     const sc = def.scale ?? 1;
-    const big = snap.run ? m.elite : def.hp >= 100; // 판에서는 정예, 우두머리만 이름과 체력을 띄운다
+    const big = snap.run ? m.elite : def.hp >= 100;
     sprites.push({
       depth: p.x + p.y,
       draw: () => {
@@ -685,14 +650,14 @@ function frame(now: number): void {
   for (const pl of snap.players) {
     const p = at(pl);
     const mv = movedFrom(pl);
-    const face = toScreenDir(pl.fx, pl.fy); // 보는 방향도 화면 기준으로 바꿔 넘긴다
+    const face = toScreenDir(pl.fx, pl.fy);
     sprites.push({
       depth: p.x + p.y + 0.01,
       draw: () => {
         const x = sx(p.x, p.y);
         const y = sy(p.x, p.y);
         if (pl.id === c.id && pl.alive) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.55)'; // 내 캐릭터 발밑 표시
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.ellipse(x, y, 19, 9, 0, 0, Math.PI * 2);
@@ -706,7 +671,6 @@ function frame(now: number): void {
     });
   }
 
-  // 투사체(땅 그림자 + 허리 높이로 떠서 날아간다)
   for (const pr of snap.projectiles) {
     const p = at(pr);
     sprites.push({
@@ -738,7 +702,6 @@ function frame(now: number): void {
   sprites.sort((s1, s2) => s1.depth - s2.depth);
   for (const s of sprites) s.draw();
 
-  // 효과(베기 궤적, 폭발 고리) — 바닥에 눕혀 그린다
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
     const t = (now - e.born) / e.life;
@@ -765,7 +728,6 @@ function frame(now: number): void {
     ctx.globalAlpha = 1;
   }
 
-  // 어둠(시야 가장자리)
   {
     const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
@@ -774,7 +736,6 @@ function frame(now: number): void {
     ctx.fillRect(0, 0, W, H);
   }
 
-  // 떠오르는 숫자 (y 를 1.1 만큼 빼 둔 값 = 머리 위. 사선 화면에선 화면 높이로 올린다)
   for (let i = floaters.length - 1; i >= 0; i--) {
     const fl = floaters[i];
     const t = (now - fl.born) / 800;
@@ -796,7 +757,6 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
   const me = snap.players.find((p) => p.id === c?.id);
   if (!c || !you || !me) return;
 
-  // 좌하단: 내 상태
   const bx = 20;
   const by = H - 92;
   text(`${me.name}  ·  ${CLASSES[me.cls].name}  Lv ${me.level}`, bx, by - 8, 15, '#ffffff');
@@ -809,7 +769,6 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
   if (you.statPoints > 0) text(`능력치 점수 ${you.statPoints} (I 키)`, bx + 90, by + 70, 13, '#7dffa0');
 
   if (snap.saga) drawSagaHud(now, snap, W, H);
-  // 하단 중앙: 행동 칸
   const cls = CLASSES[me.cls];
   const defs = [cls.attack, SKILLS[cls.skills[0]], SKILLS[cls.skills[1]]];
   const labels = ['좌클릭', 'Q / 우클릭', 'E / Space'];
@@ -817,7 +776,7 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
   const gap = 10;
   const x0 = W / 2 - (size * 3 + gap * 2) / 2;
   defs.forEach((d, i) => {
-    if (snap.saga) return; // 사가 모드의 칸은 drawSagaHud 가 그린다
+    if (snap.saga) return;
     const x = x0 + i * (size + gap);
     const y = H - size - 34;
     const lack = me.mp < d.mp;
@@ -837,9 +796,7 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
     text(labels[i], x + size / 2, y + size + 16, 11, '#9a90ad', 'center');
   });
 
-  // 상단 중앙: 목표
   if (snap.saga) {
-    // drawSagaHud
   } else if (snap.floor === VILLAGE_FLOOR) {
     const zone = zoneAt(map, me.x, me.y);
     text(`${map.name ?? '지상'}${zone && zone !== map.name ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
@@ -850,14 +807,12 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
     text('H : 마을로 귀환 (일행 전체)', W / 2, 72, 12, '#9a90ad', 'center');
   }
 
-  // 좌상단: 일행
   snap.players.forEach((p, i) => {
     const y = 26 + i * 34;
     text(`${p.name}  Lv ${p.level}${p.alive ? '' : '  (쓰러짐)'}`, 20, y, 13, CLASS_COLOR[p.cls]);
     bar(20, y + 5, 130, 6, p.hp / p.maxHp, '#58d06a');
   });
 
-  // 우상단: 지도
   if (miniCanvas) {
     const mx = W - miniCanvas.width - 16;
     const my = 16;
@@ -874,13 +829,12 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
     for (const p of snap.players) dot(p.x, p.y, p.id === c.id ? '#ffffff' : CLASS_COLOR[p.cls], 2);
   }
 
-  // 출구 방향 화살표(열렸을 때)
   if (snap.open && !snap.saga) {
     const dx = map.exit.x - cam.x;
     const dy = map.exit.y - cam.y;
     const d = Math.hypot(dx, dy);
     if (d > 6) {
-      const ang = Math.atan2(isoY(dx, dy), isoX(dx, dy)); // 화면 기준 방향
+      const ang = Math.atan2(isoY(dx, dy), isoX(dx, dy));
       ctx.save();
       ctx.translate(W / 2 + Math.cos(ang) * 110, H / 2 + Math.sin(ang) * 110);
       ctx.rotate(ang);
@@ -894,7 +848,6 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
     }
   }
 
-  // 알림
   const tb = (now - banner.born) / 2200;
   if (tb < 1) {
     ctx.globalAlpha = tb < 0.15 ? tb / 0.15 : 1 - (tb - 0.15) / 0.85;
@@ -910,7 +863,6 @@ function drawHud(now: number, snap: Snapshot, map: GameMap, W: number, H: number
   }
 }
 
-/** 사가 모드의 화면 글: 마을에서는 길잡이, 판에서는 시간, 판 레벨, 무공과 심법, 우두머리 체력 */
 function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const you = client?.you;
   const me = snap.players.find((p) => p.id === client?.id);
@@ -924,18 +876,15 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   }
   const st = STAGES[run.stage];
 
-  // 맨 위: 판 레벨 경험 줄
   bar(0, 0, W, 8, mine.exp / mine.need, '#58c8e8');
   text(`판 레벨 ${mine.level}`, W / 2, 26, 13, '#bff3ff', 'center');
 
-  // 시간 / 우두머리
   const left = Math.max(0, st.duration - run.time);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   text(`${run.stage}편 · ${st.place}`, W / 2, 50, 15, '#f0d48a', 'center');
   if (!run.boss) text(clock, W / 2, 84, 30, left < 20 ? '#ff9a8a' : '#ffffff', 'center');
   text(`처치 ${mine.kills} · 금화 +${mine.gold}`, W / 2, run.boss ? 72 : 104, 12, '#9a90ad', 'center');
 
-  // 우두머리, 정예의 체력
   const bosses = snap.monsters.filter((m) => m.elite && MONSTERS[m.type].patterns);
   bosses.slice(0, 2).forEach((b, i) => {
     const bw = Math.min(520, W * 0.5);
@@ -944,7 +893,6 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     bar(W / 2 - bw / 2, y + 6, bw, 10, b.hp / b.maxHp, '#e0483e');
   });
 
-  // 아래 가운데: 무공, 심법, 보법
   const size = 54;
   const gap = 8;
   const items: { name: string; lv: string; color: string; cd?: number }[] = [
@@ -970,7 +918,6 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     }
   });
 
-  // 판을 여는 글(서술). 몇 초 뒤 사라진다.
   const ts = (now - story.born) / 9000;
   if (ts < 1) {
     ctx.globalAlpha = ts < 0.08 ? ts / 0.08 : ts > 0.8 ? (1 - ts) / 0.2 : 1;
@@ -979,7 +926,6 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     ctx.globalAlpha = 1;
   }
 
-  // 일행이 고르는 중(나는 이미 골랐다)
   if (run.wait > 0 && levelBox.style.display === 'none') text(`일행이 고르는 중 · ${run.wait}`, W / 2, H / 2 - 90, 18, '#bff3ff', 'center');
   text('H 두 번 : 판 접기', W - 16, H - 14, 11, '#6f6880', 'right');
 }

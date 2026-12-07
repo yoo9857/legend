@@ -1,5 +1,3 @@
-# Render env kit objects to iso 2:1 sprites + collision occupancy (game coords: x=X, y=-Y, 1 tile = 1 m).
-# usage: blender -b env_kit_v2.blend --python render_env.py -- OUTDIR [name ...]
 import bpy, math, json, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -7,11 +5,11 @@ from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT = argv[0]; only = set(argv[1:])
 os.makedirs(OUT, exist_ok=True)
-PPM = 2 * 32 / math.sqrt(0.5) / 1.0 * 1.0  # 1x: 45.25 px/m ; we render at 2x
+PPM = 2 * 32 / math.sqrt(0.5) / 1.0 * 1.0
 PPM = 2 * (32 / math.sqrt(0.5))
-R = Vector((math.sqrt(0.5), math.sqrt(0.5), 0))           # screen right
-U = Vector((-0.5 * math.sqrt(0.5), 0.5 * math.sqrt(0.5), math.sqrt(3) / 2))  # screen up
-F = R.cross(U) * -1                                         # forward (into screen)
+R = Vector((math.sqrt(0.5), math.sqrt(0.5), 0))
+U = Vector((-0.5 * math.sqrt(0.5), 0.5 * math.sqrt(0.5), math.sqrt(3) / 2))
+F = R.cross(U) * -1
 
 ROT4 = [0, 90, 180, 270]; ROT2 = [0, 90]
 ROTS = {}
@@ -29,7 +27,6 @@ try: sc.view_settings.look = 'AgX - Medium High Contrast'
 except Exception: pass
 sc.render.resolution_percentage = 100
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
-# world: dim cool sky
 w = sc.world or bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
 bg = w.node_tree.nodes.get('Background')
 for l in list(bg.inputs['Color'].links): w.node_tree.links.remove(l)
@@ -40,7 +37,6 @@ for o in list(sc.objects):
 def sun(name, energy, color, rot, angle):
     d = bpy.data.lights.new(name, 'SUN'); d.energy = energy; d.color = color; d.angle = math.radians(angle)
     o = bpy.data.objects.new(name, d); o.rotation_euler = rot; sc.collection.objects.link(o)
-# key light from screen top-left (world -X side), warm dusk
 sun('Key', 5.0, (1.0, 0.78, 0.58), (math.radians(45), 0, math.radians(-26.6)), 4)
 sun('Fill', 1.0, (0.55, 0.65, 0.95), (math.radians(60), 0, math.radians(150)), 25)
 cd = bpy.data.cameras.new('Cam'); cam = bpy.data.objects.new('Cam', cd); sc.collection.objects.link(cam); sc.camera = cam
@@ -78,7 +74,6 @@ def occupancy(o, res=0.25, zlo=0.08, zhi=1.7):
     W = int(math.ceil((gx.max() - x0) / res)) + 1; H = int(math.ceil((gy.max() - y0) / res)) + 1
     g = np.zeros((H + 2, W + 2), bool)
     g[((gy - y0) / res).astype(int) + 1, ((gx - x0) / res).astype(int) + 1] = True
-    # fill enclosed: flood from border
     from collections import deque
     seen = np.zeros_like(g); q = deque([(0, 0)]); seen[0, 0] = True
     while q:

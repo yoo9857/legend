@@ -1,21 +1,17 @@
-// 사가(서바이벌) 모드의 콘텐츠 표: 판 안에서 자동으로 나가는 무공, 심법(패시브), 열 편의 판 구성.
-// 이름과 줄기는 세계관 폴더를 따른다. 밸런스 수치는 전부 여기서 조정한다.
 import type { ClassId } from '../sim/types.ts';
-
-// ───────────────────────── 무공 (자동 공격) ─────────────────────────
 
 export type WKind = 'arc' | 'shot' | 'bomb' | 'aura' | 'orbit';
 export type WStat = {
-  cd: number; // 재사용(초)
-  mult: number; // 공격력 배수
-  range: number; // arc/aura: 반경, shot/bomb: 사거리, orbit: 도는 반경
+  cd: number;
+  mult: number;
+  range: number;
   arcDeg: number;
-  speed: number; // 탄속. orbit 은 초당 회전(rad)
+  speed: number;
   count: number;
   spreadDeg: number;
   pierce: number;
-  explode: number; // 폭발 반경
-  heal: number; // aura: 한 번 울릴 때 최대 체력의 0.5% x heal 회복
+  explode: number;
+  heal: number;
 };
 export type WeaponDef = {
   name: string;
@@ -24,8 +20,8 @@ export type WeaponDef = {
   desc: string;
   base: Partial<WStat>;
   up: Partial<WStat>[];
-  evolve?: { with: string; to: string }; // 끝 단계에서 이 심법을 지니고 있으면 합쳐져 to 가 된다
-  evolved?: boolean; // 합쳐진 무공. 단계가 없고 선택지에 바로 나오지 않는다.
+  evolve?: { with: string; to: string };
+  evolved?: boolean;
 };
 
 export const WEAPON_MAX = 6;
@@ -99,16 +95,13 @@ export const WEAPONS: Record<string, WeaponDef> = {
   gwebong2: { name: '혼불진', path: '주로', kind: 'orbit', desc: '혼불 여덟이 넓게 돈다', evolved: true, up: [], base: { mult: 2.2, range: 3.2, count: 8, speed: 5 } },
 };
 
-/** 판에서 한 번에 다시 뽑을 수 있는 횟수 */
 export const REROLLS = 2;
 
-/** 역할마다 들고 시작하는 무공 */
 export const STARTER: Record<ClassId, string> = { blade: 'dan', archer: 'yuseong', mystic: 'yeongtan' };
 
 const ZERO: WStat = { cd: 0, mult: 0, range: 0, arcDeg: 0, speed: 0, count: 0, spreadDeg: 0, pierce: 0, explode: 0, heal: 0 };
 const statCache = new Map<string, WStat>();
 
-/** 단계(1~WEAPON_MAX)의 수치 = 기본 + 그 단계까지의 오름폭 합 */
 export function weaponStat(id: string, lv: number): WStat {
   const key = id + lv;
   let s = statCache.get(key);
@@ -134,15 +127,12 @@ const UP_TEXT: Record<keyof WStat, (v: number) => string> = {
   heal: (v) => `회복 +${v}`,
 };
 
-/** 그 단계로 오를 때 달라지는 점을 글로 */
 export function weaponUpText(id: string, lv: number): string {
   const def = WEAPONS[id];
   if (lv <= 1) return def.desc;
   const up = def.up[lv - 2] ?? {};
   return (Object.keys(up) as (keyof WStat)[]).map((k) => UP_TEXT[k](up[k] ?? 0)).filter(Boolean).join(', ');
 }
-
-// ───────────────────────── 심법 (패시브) ─────────────────────────
 
 export type PassiveDef = { name: string; desc: string };
 export const PASSIVES: Record<string, PassiveDef> = {
@@ -175,7 +165,6 @@ export function runMods(passives: Record<string, number>): RunMods {
   };
 }
 
-/** 판 안 레벨업에 필요한 경험 */
 export const runNeed = (level: number) => 30 + level * 24;
 
 export type ChoiceCard = { title: string; tag: string; text: string; hint: string; lv: number; max: number; kind: 'weapon' | 'passive' | 'evolve' | 'supply' };
@@ -203,29 +192,26 @@ export function describeChoice(id: string, weapons: { id: string; lv: number }[]
   return key === 'gold' ? { title: '금화', tag: '보급', text: '금화를 얻는다', ...supply } : { title: '숨 고르기', tag: '보급', text: '체력을 30% 회복한다', ...supply };
 }
 
-// ───────────────────────── 열 편 (판) ─────────────────────────
-
 export type StageDef = {
-  title: string; // 편의 주제 (세계관/시놉시스-열편.md)
+  title: string;
   place: string;
-  intro: string[]; // 서술만. 대사는 없다.
+  intro: string[];
   outro: string[];
-  duration: number; // 버티는 시간(초). 지나면 우두머리가 나온다. 우두머리가 없으면 그대로 끝.
-  hp: number; // 요괴 체력 배수
-  atk: number; // 요괴 공격력 배수
-  base: number; // 시작 때 한꺼번에 살아 있는 요괴 수
-  grow: number; // 초당 늘어나는 수
+  duration: number;
+  hp: number;
+  atk: number;
+  base: number;
+  grow: number;
   cap: number;
-  waves: { t: number; types: string[] }[]; // 그 시각부터의 출현표
+  waves: { t: number; types: string[] }[];
   elites: { t: number; type: string }[];
   bosses: string[];
-  exp: number; // 깨면 받는 수련 경험
+  exp: number;
   gold: number;
-  tint: string; // 바닥 빛깔
+  tint: string;
 };
 
 export const STAGE_COUNT = 10;
-/** 판의 맵 번호 = STAGE_FLOOR + 편 */
 export const STAGE_FLOOR = 100;
 
 export const STAGES: Record<number, StageDef> = {

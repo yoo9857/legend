@@ -14,6 +14,7 @@
     "sim": "node tools/sim.ts",
     "saga-sim": "node tools/saga-sim.ts",
     "rules": "node tools/check.ts",
+    "strip-comments": "node tools/comments.ts --strip",
     "check": "tsc --noEmit && node tools/check.ts && node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",
     "verify": "node tools/saga-sim.ts 1 1 60 blade --strict",
     "verify:screens": "node tools/verify-screens.mjs",

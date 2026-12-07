@@ -98,8 +98,6 @@ test('접속 제한: 정원을 넘으면 거절하고, 나가면 자리가 빈�
   assert.equal(server.playerCount, MAX_PLAYERS - 1);
 });
 
-// ───────────────────────── 지상 마을 서관진 (0층) ─────────────────────────
-
 test('마을: 크고, 시작 지점에서 모든 방과 지하 입구까지 걸어갈 수 있다', () => {
   const map = buildFloorMap(1, VILLAGE_FLOOR);
   assert.ok(map.w >= 150 && map.h >= 120, `마을이 작음 ${map.w}x${map.h}`);

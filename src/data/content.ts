@@ -1,4 +1,3 @@
-// 게임 콘텐츠 정의 (데이터). 밸런스 수치는 전부 여기서 조정한다. 시뮬레이션 코드는 이 표만 읽는다.
 import type { Rng } from '../shared/rng.ts';
 import type { ClassId, Item, Slot, StatKey, Stats } from '../sim/types.ts';
 
@@ -7,8 +6,8 @@ export type ActionDef = {
   kind: 'arc' | 'projectile' | 'heal' | 'dash';
   cooldown: number;
   mp: number;
-  mult: number; // 공격력 배수
-  range: number; // arc: 도달 거리 / projectile: 사거리 / heal: 반경 / dash: 이동 거리
+  mult: number;
+  range: number;
   arcDeg?: number;
   speed?: number;
   count?: number;
@@ -19,9 +18,9 @@ export type ActionDef = {
 
 export type ClassDef = {
   name: string;
-  main: StatKey; // 공격력에 반영되는 주 능력치
+  main: StatKey;
   base: Stats;
-  growth: Stats; // 레벨업당 자동 상승
+  growth: Stats;
   attack: ActionDef;
   skills: [string, string];
 };
@@ -69,17 +68,16 @@ export type MonsterDef = {
   def: number;
   speed: number;
   radius: number;
-  aggro: number; // 인식 거리
-  range: number; // 공격 거리
-  windup: number; // 공격 예비동작(피할 수 있는 시간)
+  aggro: number;
+  range: number;
+  windup: number;
   cooldown: number;
   exp: number;
-  shot?: number; // 있으면 원거리: 탄속
-  // ── 아래는 사가 모드의 우두머리 ──
-  look?: string; // 어떤 요괴 그림을 빌려 쓰는가
-  scale?: number; // 그림 배율
-  hue?: number; // 빛깔 돌리기(도)
-  patterns?: BossPattern[]; // 차례로 되풀이하는 공격
+  shot?: number;
+  look?: string;
+  scale?: number;
+  hue?: number;
+  patterns?: BossPattern[];
 };
 export type BossPattern = 'slam' | 'burst' | 'summon' | 'charge';
 
@@ -89,7 +87,6 @@ export const MONSTERS: Record<string, MonsterDef> = {
   wraith: { name: '원귀', hp: 22, atk: 9, def: 0, speed: 2.6, radius: 0.35, aggro: 9, range: 6.5, windup: 0.5, cooldown: 1.6, exp: 12, shot: 8 },
   ogre: { name: '두억시니', hp: 160, atk: 14, def: 4, speed: 2.4, radius: 0.6, aggro: 9, range: 1.4, windup: 0.6, cooldown: 1.4, exp: 60 },
   serpent: { name: '이무기', hp: 600, atk: 22, def: 6, speed: 2.8, radius: 0.8, aggro: 11, range: 1.8, windup: 0.7, cooldown: 1.2, exp: 300 },
-  // 사가 모드의 우두머리. 체력, 공격력에는 그 편의 배수가 곱해진다. 이름은 세계관/맞서는 자.md 를 따른다.
   b_ogre: { name: '큰 두억시니', hp: 900, atk: 16, def: 4, speed: 2.6, radius: 0.8, aggro: 99, range: 2, windup: 0.7, cooldown: 1.6, exp: 400, look: 'ogre', scale: 1.35, patterns: ['slam', 'summon'] },
   b_serpent: { name: '등룡곡의 이무기', hp: 1020, atk: 17, def: 5, speed: 3, radius: 0.9, aggro: 99, range: 2.2, windup: 0.7, cooldown: 1.5, exp: 500, look: 'serpent', scale: 1.3, patterns: ['charge', 'burst'] },
   seolsan: { name: '설산마', hp: 1140, atk: 17, def: 5, speed: 2.7, radius: 0.9, aggro: 99, range: 2.4, windup: 0.75, cooldown: 1.5, exp: 600, look: 'ogre', scale: 1.5, hue: 150, patterns: ['slam', 'burst', 'slam', 'summon'] },
@@ -103,7 +100,6 @@ export const MONSTERS: Record<string, MonsterDef> = {
   heukcheon: { name: '흑천마존', hp: 1680, atk: 19, def: 7, speed: 3.2, radius: 0.95, aggro: 99, range: 2.6, windup: 0.6, cooldown: 1.1, exp: 2000, look: 'ogre', scale: 1.9, hue: 250, patterns: ['slam', 'burst', 'charge', 'summon', 'charge', 'burst'] },
 };
 
-/** 층별 일반 요괴 출현표 */
 export function spawnTable(floor: number): string[] {
   const table = ['imp', 'imp', 'hound'];
   if (floor >= 2) table.push('wraith');
@@ -111,7 +107,6 @@ export function spawnTable(floor: number): string[] {
   return table;
 }
 
-/** 층의 수문장. 3층마다 우두머리. */
 export function guardianOf(floor: number): string {
   return floor % 3 === 0 ? 'serpent' : 'ogre';
 }
@@ -124,7 +119,6 @@ const BASE_NAME: Record<Slot, string[]> = {
 };
 const STAT_KEYS: StatKey[] = ['might', 'vigor', 'mind', 'agility'];
 
-/** 전리품 생성: 등급 추첨 -> 부위 -> 기본 수치 -> 등급 수만큼 능력치 옵션 */
 export function rollItem(rng: Rng, id: number, ilvl: number, minRarity = 0): Item {
   const r = rng.next();
   const rarity = Math.max(minRarity, r < 0.6 ? 0 : r < 0.87 ? 1 : r < 0.97 ? 2 : 3);
@@ -148,7 +142,6 @@ export function rollItem(rng: Rng, id: number, ilvl: number, minRarity = 0): Ite
   };
 }
 
-/** 장비 비교용 점수 (자동 장착, UI 비교 화살표 등에 사용) */
 export function itemScore(it: Item): number {
   let s = it.atk * 1.5 + it.def;
   for (const k of STAT_KEYS) s += (it.stats[k] ?? 0) * 1.2;

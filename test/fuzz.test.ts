@@ -1,5 +1,3 @@
-// 속성 기반 시험(퍼징): 정해 둔 예시 대신, 시드마다 마구잡이 조작과 메시지를 쏟아붓고
-// "어떤 일이 있어도 참이어야 하는 것"만 본다. 실패하면 시드와 틱이 나오므로 그대로 다시 돌릴 수 있다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_MAX, PASSIVE_SLOTS, STAGES, STAGE_FLOOR, WEAPONS, WEAPON_MAX, WEAPON_SLOTS } from '../src/data/saga.ts';
@@ -94,7 +92,6 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
       b.send({ t: 'hello', v: PROTOCOL, name: `f${i}`, cls: rng.pick(['blade', 'archer', 'mystic']) });
       conns.push(b);
     }
-    // 뒤쪽 편과 넉넉한 금화도 겪게 한다
     for (const p of server.world.players.values()) {
       p.cleared = rng.int(0, 10);
       p.gold = rng.int(0, 3000);
@@ -102,13 +99,12 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
     let seq = 0;
     for (let t = 1; t <= 2600; t++) {
       for (const c of conns) c.send(randomMessage(rng, ++seq));
-      if (rng.chance(0.25)) for (const c of conns) c.send({ t: 'start', stage: rng.int(1, 10) }); // 판 안에 머무는 시간을 늘린다
+      if (rng.chance(0.25)) for (const c of conns) c.send({ t: 'start', stage: rng.int(1, 10) });
       server.tick();
       if (server.world.run) inRun++;
       if (t % 13 === 0 || t < 5) invariants(server.world, `시드 ${seed} 틱 ${t}`);
     }
     kills += server.world.stats.kills;
-    // 한 사람이 나갔다 다시 들어와도 이어진다
     conns[0].close();
     assert.equal(server.playerCount, count - 1);
     if (count > 1) {
@@ -116,7 +112,6 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
       invariants(server.world, `시드 ${seed} 나간 뒤`);
     }
   }
-  // 시험이 실제로 판 안을 겪었는지(마을에만 서 있다 끝난 것이 아닌지) 확인한다
   assert.ok(inRun > 10000 && kills > 200, `판 안 틱 ${inRun}, 처치 ${kills}`);
 });
 

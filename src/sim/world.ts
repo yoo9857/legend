@@ -1,5 +1,3 @@
-// 게임 규칙의 본체. 서버만 이 코드를 실행한다(서버 권위). 입출력이 없는 순수 로직이라
-// 화면, 네트워크 방식이 바뀌어도 그대로 쓴다. step() 한 번 = 1틱.
 import { Rng } from '../shared/rng.ts';
 import { CLASSES, MONSTERS, SKILLS, guardianOf, rollItem, spawnTable } from '../data/content.ts';
 import type { ActionDef } from '../data/content.ts';
@@ -12,10 +10,10 @@ import type { Run } from './run.ts';
 
 export const PLAYER_R = 0.35;
 const RESPAWN = 5;
-const LEASH = 24; // 요괴가 제자리에서 이만큼 끌려가면 복귀
-const SHARE_RANGE = 18; // 경험치 공유 거리
+const LEASH = 24;
+const SHARE_RANGE = 18;
 export const BAG_MAX = 24;
-export const PICK_TIMEOUT = 20; // 레벨업 선택을 기다려 주는 시간(초). 지나면 첫 번째로 고른다.
+export const PICK_TIMEOUT = 20;
 const PICKUP_RANGE = 0.9;
 const EXIT_RANGE = 2.5;
 
@@ -30,21 +28,17 @@ export type World = {
   monsters: Map<number, Monster>;
   projectiles: Map<number, Projectile>;
   drops: Map<number, Drop>;
-  events: GameEvent[]; // 이번 틱에 생긴 일. 서버가 전송 후 비운다.
+  events: GameEvent[];
   stats: { kills: number; deaths: number };
-  saga: boolean; // 사가 모드: 0층 마을이 거점이고, 편을 골라 판(run)에 들어간다
+  saga: boolean;
   run: Run | undefined;
 };
 
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
-/** 강함 단계. 0층(마을)도 1층과 같은 세기로 친다. */
 const tier = (w: World) => Math.max(1, w.floor);
 export const expNeed = (level: number) => Math.floor(40 * Math.pow(level, 1.5));
 export const NO_INPUT: Input = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, skill: 0 };
 
-// ───────────────────────── 월드 / 층 ─────────────────────────
-
-/** startFloor: 1 = 바로 던전(기본), 0 = 지상 마을 서관진에서 시작. saga 면 마을이 거점인 사가 모드. */
 export function createWorld(seed: number, startFloor = 1, saga = false): World {
   if (saga) startFloor = 0;
   const w: World = {
@@ -79,7 +73,6 @@ export function loadFloor(w: World, floor: number): void {
   w.events.push({ e: 'floor', floor });
 }
 
-/** 던전에서 지상 마을(0층)로 일행 전체가 돌아간다. 쓰러진 사람도 함께 일으켜 데려간다. 이미 마을이면 아무 일 없음. */
 export function recallToVillage(w: World): void {
   if (w.floor === 0) return;
   for (const p of w.players.values()) {
@@ -96,9 +89,8 @@ function placeAtSpawn(w: World, p: Player, index: number): void {
   p.pos = { x: w.map.spawn.x + Math.cos(a) * 1.2, y: w.map.spawn.y + Math.sin(a) * 1.2 };
 }
 
-/** 방마다 요괴 배치. 층이 깊을수록, 인원이 많을수록 강해진다. */
 function populate(w: World): void {
-  if (w.saga) return; // 사가 모드: 마을은 안전한 거점이고, 판의 요괴는 run.ts 가 불러낸다
+  if (w.saga) return;
   const table = spawnTable(w.floor);
   w.map.rooms.forEach((room, i) => {
     if (i === w.map.spawnRoom || room.safe) return;
@@ -106,7 +98,6 @@ function populate(w: World): void {
     const count = 2 + Math.floor(w.floor / 2) + w.rng.int(0, 2);
     for (let n = 0; n < count; n++) {
       let pos = { x: room.x + 1 + w.rng.next() * (room.w - 2), y: room.y + 1 + w.rng.next() * (room.h - 2) };
-      // 손으로 만든 맵의 방에는 나무, 집 같은 막힌 칸이 섞여 있다. 막힌 칸이면 몇 번 다시 고른다(던전 방은 전부 바닥이라 해당 없음).
       for (let t = 0; t < 8 && isWall(w.map, Math.floor(pos.x), Math.floor(pos.y)); t++) {
         pos = { x: room.x + 1 + w.rng.next() * (room.w - 2), y: room.y + 1 + w.rng.next() * (room.h - 2) };
       }
@@ -120,7 +111,6 @@ export function spawnMonster(w: World, type: string, pos: Vec, guardian: boolean
   const d = MONSTERS[type];
   const party = Math.max(1, w.players.size);
   const st = w.run ? STAGES[w.run.stage] : undefined;
-  // 판에서는 편의 배수를 쓰고, 시간이 갈수록 조금씩 단단해진다. 인원이 늘면 수가 늘므로 체력은 조금만 올린다.
   const hp = st && w.run
     ? Math.round(d.hp * st.hp * (1 + 0.6 * Math.min(1, w.run.time / st.duration)) * (1 + 0.25 * (party - 1)))
     : Math.round(d.hp * (1 + 0.15 * (tier(w) - 1)) * (1 + 0.5 * (party - 1)));
@@ -149,9 +139,6 @@ export function spawnMonster(w: World, type: string, pos: Vec, guardian: boolean
   return m;
 }
 
-// ───────────────────────── 플레이어 ─────────────────────────
-
-/** profile: 저장해 둔 성장(레벨, 능력치, 장비, 금화, 깬 편). 없으면 새 인물. */
 export function addPlayer(w: World, name: string, cls: ClassId, profile?: Profile): Player {
   const p: Player = {
     id: w.nextId++,
@@ -187,7 +174,6 @@ export function addPlayer(w: World, name: string, cls: ClassId, profile?: Profil
     p.base = { ...profile.base };
     p.gold = profile.gold;
     p.cleared = profile.cleared;
-    // 물건 번호는 이 세계의 번호로 다시 매긴다(겹치지 않게)
     for (const slot of Object.keys(profile.equip) as Slot[]) {
       const it = profile.equip[slot];
       if (it) p.equip[slot] = { ...it, id: w.nextId++ };
@@ -200,7 +186,6 @@ export function addPlayer(w: World, name: string, cls: ClassId, profile?: Profil
   p.mp = p.maxMp;
   placeAtSpawn(w, p, w.players.size);
   if (w.run) {
-    // 판이 한창이면 일행 곁에 선다
     const ally = [...w.players.values()].find((o) => o.alive);
     if (ally) p.pos = { ...ally.pos };
   }
@@ -217,12 +202,10 @@ export function exportProfile(p: Player): Profile {
   return { level: p.level, exp: p.exp, statPoints: p.statPoints, base: { ...p.base }, gold: p.gold, equip: { ...p.equip }, bag: [...p.bag], cleared: p.cleared };
 }
 
-/** 포가 화로에서 벼리는 값과, 나오는 물건의 단계. 깬 편이 늘수록 좋은 것이 나오고 비싸진다. */
 export const forgeTier = (cleared: number) => Math.min(10, cleared + 1);
 export const forgeCost = (cleared: number) => 30 + 25 * forgeTier(cleared);
 export const sellPrice = (it: { ilvl: number; rarity: number }) => 4 + Math.round(it.ilvl * 3 * (1 + it.rarity));
 
-/** 금화를 내고 장비 하나를 벼린다(마을에서만). */
 export function forgeItem(w: World, pid: number): boolean {
   const p = w.players.get(pid);
   if (!p || w.run || p.bag.length >= BAG_MAX) return false;
@@ -245,7 +228,6 @@ export function sellItem(w: World, pid: number, itemId: number): boolean {
   return true;
 }
 
-/** 능력치 공식. 기본 능력치 + 장비 -> 파생 능력치. */
 export function recompute(p: Player): void {
   const s = { ...p.base };
   let atk = 0;
@@ -329,7 +311,7 @@ function stepPlayer(w: World, p: Player, dt: number): void {
   const inp = p.input;
   const ml = Math.hypot(inp.mx, inp.my);
   if (ml > 0.01) {
-    const k = (p.speed * dt) / Math.max(1, ml); // 입력 벡터 길이를 1 로 제한 (속도 조작 방지)
+    const k = (p.speed * dt) / Math.max(1, ml);
     moveCircle(w.map, p.pos, inp.mx * k, inp.my * k, PLAYER_R);
   }
   const al = Math.hypot(inp.ax, inp.ay);
@@ -338,7 +320,6 @@ function stepPlayer(w: World, p: Player, dt: number): void {
   if (!(inp.skill > 0 && tryAction(w, p, inp.skill)) && inp.attack) tryAction(w, p, 0);
 }
 
-/** 기본공격(슬롯 0)과 스킬(슬롯 1~2)의 공통 실행부. 재사용 시간, 영력 검사는 서버가 한다. */
 function tryAction(w: World, p: Player, slot: number): boolean {
   const c = CLASSES[p.cls];
   const def: ActionDef | undefined = slot === 0 ? c.attack : SKILLS[c.skills[slot - 1]];
@@ -386,7 +367,6 @@ function tryAction(w: World, p: Player, slot: number): boolean {
       w.events.push({ e: 'heal', target: o.id, amount });
     }
   } else {
-    // dash: 벽에 막힐 때까지 전진하며 스친 요괴를 한 번씩 벤다
     const hit = new Set<number>();
     for (let moved = 0; moved < def.range; moved += 0.2) {
       if (!moveCircle(w.map, p.pos, dir.x * 0.2, dir.y * 0.2, PLAYER_R)) break;
@@ -400,9 +380,6 @@ function tryAction(w: World, p: Player, slot: number): boolean {
   return true;
 }
 
-// ───────────────────────── 전투 판정 ─────────────────────────
-
-/** 피해 공식: (공격력 x 배수 x 0.9~1.1 - 방어력/2) x 치명타 1.5, 최소 1 */
 function rollDamage(w: World, atk: number, mult: number, def: number, crit: boolean): number {
   const raw = atk * mult * (0.9 + w.rng.next() * 0.2) - def * 0.5;
   return Math.max(1, Math.round(raw * (crit ? 1.5 : 1)));
@@ -425,7 +402,6 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
   if (!p.alive) return;
   let amount = rollDamage(w, atk, mult, p.def, false);
   if (p.run) {
-    // 판에서는 떼로 달라붙으므로, 한 번 맞으면 잠깐은 다시 맞지 않는다
     if (p.run.invuln > 0) return;
     p.run.invuln = 0.4;
     amount = Math.max(1, Math.round(amount * runMods(p.run.passives).armor));
@@ -447,7 +423,6 @@ function killMonster(w: World, m: Monster): void {
   w.events.push({ e: 'die', id: m.id });
   if (w.run) return runKill(w, m);
   const d = MONSTERS[m.type];
-  // 협동 친화: 근처의 살아있는 전원이 경험치를 온전히 받는다
   const exp = Math.round(d.exp * (1 + 0.1 * (tier(w) - 1)));
   for (const p of w.players.values()) if (p.alive && dist(p.pos, m.pos) <= SHARE_RANGE) gainExp(w, p, exp);
 
@@ -464,9 +439,6 @@ function killMonster(w: World, m: Monster): void {
   if (w.rng.chance(0.15)) drop('potion', 1);
   if (m.guardian || w.rng.chance(0.12)) drop('item', 1, { item: rollItem(w.rng, w.nextId++, tier(w), m.guardian ? 1 : 0) });
 }
-
-// ───────────────────────── 요괴 AI (상태 기계) ─────────────────────────
-// idle(대기) -> chase(추적) -> windup(예비동작) -> 공격 -> chase ... / 너무 멀어지면 return(복귀)
 
 function nearestPlayer(w: World, from: Vec, range: number, needSight: boolean): Player | undefined {
   let best: Player | undefined;
@@ -505,7 +477,6 @@ function steer(w: World, m: Monster, goal: Vec, speed: number, dt: number): void
   if (d < 0.01) return;
   dx /= d;
   dy /= d;
-  // 서로 겹치지 않게 밀어내기
   for (const o of w.monsters.values()) {
     if (o === m) continue;
     const ox = m.pos.x - o.pos.x;
@@ -517,7 +488,6 @@ function steer(w: World, m: Monster, goal: Vec, speed: number, dt: number): void
     }
   }
   const stepLen = Math.min(d, speed * dt);
-  // 벽 충돌 반경은 통로(2칸 폭)를 지날 수 있게 제한
   moveCircle(w.map, m.pos, dx * stepLen, dy * stepLen, Math.min(radius, 0.45));
 }
 
@@ -528,7 +498,7 @@ function stepMonster(w: World, m: Monster, dt: number): void {
   if (target && !target.alive) target = undefined;
 
   if (m.state === 'idle') {
-    if ((w.tick + m.id) % 4 !== 0) return; // 탐색은 4틱에 한 번(부하 분산)
+    if ((w.tick + m.id) % 4 !== 0) return;
     const p = nearestPlayer(w, m.pos, d.aggro, true);
     if (p) {
       m.state = 'chase';
@@ -579,7 +549,7 @@ function stepMonster(w: World, m: Monster, dt: number): void {
         explode: 0,
       });
     } else if (td <= d.range + d.radius + 0.5) {
-      hitPlayer(w, target, m.atk, 1); // 예비동작 동안 범위 밖으로 나가면 빗나간다
+      hitPlayer(w, target, m.atk, 1);
     }
   } else {
     steer(w, m, m.home, d.speed * 1.5, dt);
@@ -587,8 +557,6 @@ function stepMonster(w: World, m: Monster, dt: number): void {
     if (dist(m.pos, m.home) < 0.6) m.state = 'idle';
   }
 }
-
-// ───────────────────────── 투사체 / 전리품 / 출구 ─────────────────────────
 
 export function spawnProjectile(w: World, init: Omit<Projectile, 'id' | 'hit'>): void {
   const id = w.nextId++;
@@ -606,7 +574,6 @@ export function stepProjectile(w: World, pr: Projectile, dt: number): void {
     if (boom && pr.explode > 0) explode(w, pr);
     w.projectiles.delete(pr.id);
   };
-  // 빠른 탄이 얇은 대상을 건너뛰지 않게 잘게 나눠 전진
   const n = Math.max(1, Math.ceil((Math.hypot(pr.vel.x, pr.vel.y) * dt) / 0.25));
   for (let i = 0; i < n; i++) {
     pr.pos.x += (pr.vel.x * dt) / n;
@@ -654,7 +621,6 @@ export function exitOpen(w: World): boolean {
   return true;
 }
 
-/** 수문장 처치 + 살아있는 전원이 출구에 모이면 다음 층 */
 function checkExit(w: World): void {
   if (w.saga || !exitOpen(w)) return;
   let alive = 0;
@@ -666,8 +632,6 @@ function checkExit(w: World): void {
   if (alive > 0) loadFloor(w, w.floor + 1);
 }
 
-// ───────────────────────── 틱 ─────────────────────────
-
 export function step(w: World, dt: number): void {
   w.tick++;
   if (w.run) return stepRun(w, dt);
@@ -678,11 +642,8 @@ export function step(w: World, dt: number): void {
   checkExit(w);
 }
 
-// ───────────────────────── 스냅샷 (클라이언트로 보내는 상태) ─────────────────────────
-
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-/** 모두에게 보이는 상태 */
 export function snapshot(w: World) {
   return {
     tick: w.tick,
@@ -695,7 +656,7 @@ export function snapshot(w: World) {
           time: Math.round(w.run.time * 10) / 10,
           duration: STAGES[w.run.stage].duration,
           boss: w.run.bossOut,
-          wait: w.run.pause > 0 ? Math.ceil(PICK_TIMEOUT - w.run.pause) : 0, // 누군가 고르는 중이면 남은 초
+          wait: w.run.pause > 0 ? Math.ceil(PICK_TIMEOUT - w.run.pause) : 0,
         }
       : null,
     players: [...w.players.values()].map((p) => ({
@@ -712,7 +673,7 @@ export function snapshot(w: World) {
       maxMp: p.maxMp,
       level: p.level,
       alive: p.alive,
-      rl: p.run?.level ?? 0, // 판 안 레벨
+      rl: p.run?.level ?? 0,
       cleared: p.cleared,
     })),
     monsters: [...w.monsters.values()].map((m) => ({
@@ -733,7 +694,6 @@ export function snapshot(w: World) {
   };
 }
 
-/** 본인에게만 보내는 상태 */
 export function privateView(p: Player) {
   return {
     exp: p.exp,
