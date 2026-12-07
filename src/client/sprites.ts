@@ -1,4 +1,6 @@
 import { isWall } from '../sim/map.ts';
+import { drawBladeSwing, loadBladeSwing } from './blade-motion.ts';
+import type { BladeSwing } from './blade-motion.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId } from '../sim/types.ts';
 import { MONSTERS } from '../data/content.ts';
@@ -18,6 +20,7 @@ let loaded = false;
 export function loadSprites(): void {
   if (loaded) return;
   loaded = true;
+  loadBladeSwing();
   for (const key of Object.keys(SPRITE_TILES)) {
     const img = new Image();
     img.onload = () => {
@@ -127,13 +130,14 @@ function begin(ctx: Ctx, x: number, y: number, flip: number): void {
   ctx.lineJoin = 'round';
 }
 
-export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: string, fx: number, fy: number, moving: boolean, now: number, alive: boolean): void {
+export function drawPlayer(ctx: Ctx, x: number, y: number, cls: ClassId, color: string, fx: number, fy: number, moving: boolean, now: number, alive: boolean, swing?: BladeSwing): void {
   const side = Math.abs(fx) >= Math.abs(fy);
   const flip = fx < 0 ? -1 : 1;
   const back = !side && fy < 0;
   shadow(ctx, x, y, alive ? 14 : 20);
   ctx.globalAlpha = alive ? 1 : 0.45;
-  if (drawDirSprite(ctx, cls, x, y, dirIndex(fx, fy)) || drawImageSprite(ctx, cls, x, y, flip)) {
+  if ((alive && cls === 'blade' && swing && drawBladeSwing(ctx, x, y, DIR_FRAME_TILES * TILE, now, swing)) ||
+      drawDirSprite(ctx, cls, x, y, dirIndex(fx, fy)) || drawImageSprite(ctx, cls, x, y, flip)) {
     ctx.globalAlpha = 1;
     return;
   }

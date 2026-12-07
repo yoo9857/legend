@@ -1,6 +1,7 @@
 // 플레이용 서버: 게임 서버 + 화면(브라우저 클라이언트) 제공을 한 번에.
 //   node src/play-main.ts [동료 봇 수=0] [--lan] [--open] [--classic] [--dungeon]
 //   기본은 사가 모드: 마을 서관진이 거점이고, 열 편의 판을 차례로 넘는다. 성장은 saves/profiles.json 에 남는다.
+//   --all-stages : 시험용. 넘긴 편과 상관없이 열 편을 모두 연다(LEGEND_SAVES 로 다른 저장 파일과 함께 쓴다)
 //   --classic : 예전 방식(마을에서 수문장을 잡고 지하로 내려가는 던전)
 //   --lan  : 같은 공유기의 다른 PC 에서도 접속 허용 (기본은 이 PC 에서만)
 //   --open : 시작하면 브라우저를 자동으로 연다
@@ -59,7 +60,8 @@ const web = http.createServer((req, res) => {
 });
 
 const store = fileStore(process.env.LEGEND_SAVES ?? fileURLToPath(new URL('../saves/profiles.json', import.meta.url)));
-const server = new GameServer(seed, startFloor, { saga, store });
+const allStages = args.includes('--all-stages');
+const server = new GameServer(seed, startFloor, { saga, store, allStages });
 attachWs(web, (conn) => server.accept(conn));
 
 const classes: ClassId[] = ['archer', 'mystic', 'blade'];

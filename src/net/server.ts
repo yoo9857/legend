@@ -17,8 +17,9 @@ export class GameServer {
 
   private store: ProfileStore | undefined;
 
-  constructor(seed: number, startFloor = 1, opts: { saga?: boolean; store?: ProfileStore } = {}) {
+  constructor(seed: number, startFloor = 1, opts: { saga?: boolean; store?: ProfileStore; allStages?: boolean } = {}) {
     this.world = createWorld(seed, startFloor, opts.saga ?? false);
+    this.world.allStages = opts.allStages ?? false;
     this.store = opts.store;
   }
 

@@ -1,6 +1,6 @@
 import { CLASSES, MONSTERS, RARITIES, RULES, SKILLS, itemScore } from '../data/content.ts';
 import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
-import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
+import { PASSIVES, STAGES, STAGE_COUNT, STAGE_FLOOR, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
 import { createVfx } from './vfx.ts';
@@ -9,8 +9,11 @@ import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
 import type { Conn } from '../net/transport.ts';
 import { VILLAGE_FLOOR, isWall, zoneAt } from '../sim/map.ts';
+import { buildMonumentalDungeonFloor, drawMonumentalDungeonWall, dungeonTerrainReady, MONUMENTAL_WALL_HEIGHT } from './dungeon-terrain.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
+import { beginBladeSwing } from './blade-motion.ts';
+import type { BladeSwing } from './blade-motion.ts';
 import type { Snapshot } from '../sim/world.ts';
 import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawImageSprite, drawWall, edgeWalls, figureHeight, hasOwnImage, isoX, isoY, loadSprites, unIso } from './sprites.ts';
 import type { IsoFloor } from './sprites.ts';
@@ -43,6 +46,7 @@ let prev: Frame | undefined;
 let curr: Frame | undefined;
 let drawnMap: GameMap | undefined;
 let floor: IsoFloor | undefined;
+let monumentalFloor = false;
 let walls: { x: number; y: number }[] = [];
 let miniCanvas: HTMLCanvasElement | undefined;
 let miniScale = 3;
@@ -121,7 +125,9 @@ const auto = new URLSearchParams(location.search).get('auto');
 if (auto && auto in CLASSES) join(new URLSearchParams(location.search).get('name') ?? '퇴마사', auto as ClassId);
 const demo = new URLSearchParams(location.search).has('demo');
 
+const bladeSwings = new Map<number, BladeSwing>();
 function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
+  if (curr?.snap.floor !== snap.floor) bladeSwings.clear();
   const now = performance.now();
   const pos = new Map<number, { x: number; y: number }>();
   for (const e of [...snap.players, ...snap.monsters, ...snap.projectiles]) pos.set(e.id, { x: e.x, y: e.y });
@@ -130,7 +136,9 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
 
   for (const ev of events) {
     const at = (id: number) => pos.get(id) ?? lastPos.get(id);
-    if (ev.e === 'hit') {
+    if (ev.e === 'swing') {
+      bladeSwings.set(ev.id, beginBladeSwing(now, ev.dx, ev.dy));
+    } else if (ev.e === 'hit') {
       const p = at(ev.target);
       if (!p) continue;
       const onPlayer = snap.players.some((pl) => pl.id === ev.target);
@@ -169,6 +177,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   }
   if (floaters.length > MAX_FLOATERS) floaters.splice(0, floaters.length - MAX_FLOATERS);
   if (effects.length > 120) effects.splice(0, effects.length - 120);
+  for (const [id, sw] of bladeSwings) if (now - sw.born >= 230 || !pos.has(id)) bladeSwings.delete(id);
   for (const [id, p] of pos) lastPos.set(id, p);
   if (lastPos.size > 2000) lastPos.clear();
 
@@ -181,6 +190,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
       if (cd > lastCd[i] + 0.1) {
         const d = defs[i];
         const color = CLASS_COLOR[me.cls];
+        if (me.cls === 'blade' && i === 0) return;
         if (d.kind === 'arc') effects.push({ kind: 'arc', x: me.x, y: me.y, r: d.range, color, born: now, life: 160, dir: Math.atan2(me.fy, me.fx), half: (((d.arcDeg ?? 90) / 2) * Math.PI) / 180 });
         else if (d.kind === 'heal') effects.push({ kind: 'ring', x: me.x, y: me.y, r: d.range, color: '#7dffa0', born: now, life: 500 });
       }
@@ -485,11 +495,17 @@ function frame(now: number): void {
   const map = c.map;
   if (map !== drawnMap) {
     drawnMap = map;
+    monumentalFloor = false;
     floor = map.props ? undefined : buildIsoFloor(map);
     walls = map.props ? [] : edgeWalls(map);
     if (map.name) banner = { text: map.name, born: now };
     faceDir.clear();
     miniCanvas = buildMiniCanvas(map);
+  }
+  const monumentalStage = !map.props && (snap.floor === 1 || snap.floor === STAGE_FLOOR + 7);
+  if (monumentalStage && !monumentalFloor && dungeonTerrainReady()) {
+    floor = buildMonumentalDungeonFloor(map);
+    monumentalFloor = true;
   }
 
   const a = Math.min(1, (now - f.time) / TICK_MS);
@@ -567,10 +583,12 @@ function frame(now: number): void {
   for (const w of walls) {
     const x = sx(w.x, w.y);
     const y = sy(w.x, w.y);
-    if (x < -ISO_W || x > W + ISO_W || y < -ISO_H * 2 || y > H + WALL_H + ISO_H) continue;
+    const wallHeight = monumentalFloor ? MONUMENTAL_WALL_HEIGHT : WALL_H;
+    if (x < -ISO_W || x > W + ISO_W || y < -ISO_H * 2 || y > H + wallHeight + ISO_H) continue;
     const depth = w.x + w.y + 1;
-    const hides = me && depth > meDepth && Math.abs(x - W / 2) < ISO_W * 1.1 && y - WALL_H < H / 2 && y + ISO_H > H / 2 - 70 && depth - meDepth < 4;
-    sprites.push({ depth, draw: () => drawWall(ctx, map, w.x, w.y, x, y, now, hides ? 0.35 : 1) });
+    const fadeDepth = monumentalFloor ? 8 : 4;
+    const hides = me && depth > meDepth && Math.abs(x - W / 2) < ISO_W * 1.1 && y - wallHeight < H / 2 && y + ISO_H > H / 2 - 70 && depth - meDepth < fadeDepth;
+    sprites.push({ depth, draw: () => (monumentalFloor ? drawMonumentalDungeonWall : drawWall)(ctx, map, w.x, w.y, x, y, now, hides ? 0.35 : 1) });
   }
 
   const onScreen = (x: number, y: number, pad: number) => x > -pad && x < W + pad && y > -pad && y < H + pad * 2;
@@ -682,7 +700,7 @@ function frame(now: number): void {
           ctx.ellipse(x, y, 19, 9, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        drawPlayer(ctx, x, y, pl.cls, CLASS_COLOR[pl.cls], face.x, face.y * 2, Math.hypot(mv.dx, mv.dy) > 0.01, now, pl.alive);
+        drawPlayer(ctx, x, y, pl.cls, CLASS_COLOR[pl.cls], face.x, face.y * 2, Math.hypot(mv.dx, mv.dy) > 0.01, now, pl.alive, bladeSwings.get(pl.id));
         const top = y - figureHeight(pl.cls);
         text(pl.name, x, top - 12, 13, pl.id === c.id ? '#ffffff' : '#cfc8dd', 'center');
         if (pl.alive) bar(x - 18, top - 8, 36, 4, pl.hp / pl.maxHp, '#58d06a');

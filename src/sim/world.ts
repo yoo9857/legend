@@ -32,6 +32,7 @@ export type World = {
   events: GameEvent[];
   stats: { kills: number; deaths: number };
   saga: boolean;
+  allStages: boolean;
   run: Run | undefined;
 };
 
@@ -44,6 +45,7 @@ export function createWorld(seed: number, startFloor = 1, saga = false): World {
   if (saga) startFloor = 0;
   const w: World = {
     saga,
+    allStages: false,
     run: undefined,
     seed,
     floor: startFloor,
@@ -352,6 +354,8 @@ function tryAction(w: World, p: Player, slot: number): boolean {
   p.cd[slot] = def.cooldown;
   p.mp -= def.mp;
   const dir = p.facing;
+
+  if (slot === 0 && p.cls === 'blade') w.events.push({ e: 'swing', id: p.id, dx: dir.x, dy: dir.y });
 
   if (def.kind === 'arc') {
     const cosHalf = Math.cos((((def.arcDeg ?? 90) / 2) * Math.PI) / 180);

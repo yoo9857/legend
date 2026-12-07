@@ -26,6 +26,7 @@ const MAX_GEMS = RULES.max_gems;
 const FAR = 30;
 
 export function unlockedStage(w: World): number {
+  if (w.allStages) return STAGE_COUNT;
   let best = 0;
   for (const p of w.players.values()) best = Math.max(best, p.cleared);
   return Math.min(STAGE_COUNT, best + 1);
@@ -242,6 +243,7 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
     const tl = dist(target.pos, p.pos) || 1;
     const dir = { x: (target.pos.x - p.pos.x) / tl, y: (target.pos.y - p.pos.y) / tl };
     if (!full) p.facing = dir;
+    if (p.cls === 'blade' && ws.id === STARTER.blade) w.events.push({ e: 'swing', id: p.id, dx: dir.x, dy: dir.y });
     const cosHalf = Math.cos(((Math.min(360, s.arcDeg) / 2) * Math.PI) / 180);
     for (const m of [...w.monsters.values()]) {
       const dx = m.pos.x - p.pos.x;

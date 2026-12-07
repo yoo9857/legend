@@ -134,6 +134,7 @@ export type Drop = {
 };
 
 export type GameEvent =
+  | { e: 'swing'; id: number; dx: number; dy: number }
   | { e: 'hit'; target: number; amount: number; crit: boolean }
   | { e: 'heal'; target: number; amount: number }
   | { e: 'die'; id: number }
