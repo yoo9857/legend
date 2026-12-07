@@ -826,6 +826,12 @@ def sculpt_edge(profile,ms,k,axis,low):
                 form('slab',u,-.88,-.17,1.21,.69,hh,'rock',-25+9*j,k+j)
                 form('ridge_rock',u+.22,-.42,-.11,.56,.89,hh*.85,'stone',16*j,k+35+j)
             return
+        if style=='rampart':
+            for j in range(5):
+                u=-3.48+j*1.73
+                form('slab',u,-1.13,-.15,.94,.64,.25+j%3*.09,'rock',45-12*j,k+j)
+                if (k+j)%3:form('monolith',u+.35,-1.03,-.05,.28,.48,.52,'stone',11*j,j+k)
+            return
         if style=='snow':
             for j in range(3+k%2):
                 u=-2.94+j*2.11+.31*math.sin(j+k)
@@ -899,6 +905,29 @@ def sculpt_edge(profile,ms,k,axis,low):
                 poly.material_index=1 if i//6 in (2,4,8,10) else 2 if i//6 in (3,7) else 0
             for t in profile['bands']:
                 form('ridge_rock',u-.12,-.16,height*t-.13,width*.73,.56,.49,'stone',22*math.sin(j+k),k*16+j)
+    elif style=='rampart':
+        if k==1 and along:
+            form('slab',0,-1.55,-.22,8.35,1.33,.55,'rock',0,k)
+            form('slab',-2.91,-1.39,-.15,.91,1.04,5.44,'granite',-9,k)
+            form('slab',2.82,-1.46,-.11,.89,1.03,5.10,'granite',19,k+4)
+            form('beam',.02,-1.38,5.08,5.88,.94,.05,'facing',-4,k)
+            form('beam',-1.97,-1.30,4.48,1.68,.51,.72,'stone',-16,k)
+            form('beam',2.17,-1.42,5.13,1.64,.53,-.84,'stone',-11,k)
+            for u in (-2.55,2.51):form('slab',u,-1.02,.25,1.32,1.06,.38,'rock',22,k)
+            return
+        form('slab',.06,-1.17,-.24,8.40,1.77,.73,'rock',0,k)
+        left=-3.35+.56*math.cos(k*1.3)
+        right=2.42+.65*math.sin(k)
+        for j,u in enumerate((left,right)):
+            top=h*(.67+.42*math.sin(k*.74+j*1.45)**2)
+            form('monolith',u,-.84,-.15,1.09,1.12,top,'rock',-17+30*j,k)
+            form('slab',u,-.77,.52,1.64,1.23,.28,'stone',-6+12*j,k)
+            form('slab',u,-.82,top-.30,1.49,1.44,.30,'stone',-3+6*j,k)
+        for j in range(4):
+            u=-2.21+j*1.18
+            hh=.71+.6*math.sin(j*1.3+k)**2
+            form('slab',u,-1.26,.21,1.19,1.12,hh,'rock',7*j-13,j+k)
+            if j%2:form('seal',u,-.60,.92,.18,.05,.24,'paper',13*math.sin(j+k),j+k)
     elif style=='snow':
         for j in range(3+k%3):
             u=-3.32+j*(6.64/(2+k%3))

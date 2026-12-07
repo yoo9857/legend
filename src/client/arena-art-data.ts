@@ -1228,61 +1228,122 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "8": {
     "kit": "gate8",
     "environment": "outdoor",
-    "darkness": 0.58,
-    "playerRadius": 4.1,
-    "ambient": "49,27,34",
-    "playerColor": "255,189,126",
-    "fireColor": "243,82,49",
-    "fireRadius": 3.15,
+    "darkness": 0.39,
+    "playerRadius": 2.8,
+    "ambient": "103,49,50",
+    "playerColor": "245,189,161",
+    "fireColor": "244,94,58",
+    "fireRadius": 2.65,
     "density": 0.8,
     "obstacles": [
       "broken_jamb",
       "chain_post",
+      "seal_rope",
       "prayer_cairn"
     ],
     "clusters": [
       [
         "fixed",
-        36.8,
+        32.5,
         0.5,
         [
           [
             "sealed_mamun",
             0,
             0
-          ],
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        27.5,
+        0.5,
+        [
           [
             "guardian_west",
-            -4.6,
-            0
-          ],
-          [
-            "guardian_east",
-            4.6,
-            0
-          ],
-          [
-            "brazier",
-            -3.7,
-            0
-          ],
-          [
-            "brazier",
-            3.7,
+            0,
             0
           ]
         ],
-        2.97,
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        37.5,
+        0.5,
         [
-          "gate_step_shards",
-          "shard_bed",
-          "ash_spill"
-        ]
+          [
+            "guardian_east",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        25.5,
+        0.5,
+        [
+          [
+            "red_brazier",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        39.5,
+        0.5,
+        [
+          [
+            "red_brazier",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        27.7,
+        2,
+        [
+          [
+            "floor_anchors",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        37.5,
+        2,
+        [
+          [
+            "floor_anchors",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
       ],
       [
         "reserve",
-        29,
-        18,
+        20,
+        21,
         [
           [
             "chain_post",
@@ -1290,33 +1351,16 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.36,
         [
-          "scorched_lintel",
-          "shard_bed"
+          "ashen_brick",
+          "clasp_fragment"
         ]
       ],
       [
         "reserve",
-        40,
-        21,
-        [
-          [
-            "seal_rope",
-            0,
-            0
-          ]
-        ],
-        1.42,
-        [
-          "ash_spill",
-          "shard_bed"
-        ]
-      ],
-      [
-        "reserve",
-        47,
-        43,
+        48,
+        41,
         [
           [
             "prayer_cairn",
@@ -1324,28 +1368,10 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        2.05,
+        1.36,
         [
-          "shard_bed",
-          "ash_spill",
-          "gate_step_shards"
-        ]
-      ],
-      [
-        "reserve",
-        16,
-        37,
-        [
-          [
-            "broken_jamb",
-            0,
-            0
-          ]
-        ],
-        1.42,
-        [
-          "scorched_lintel",
-          "shard_bed"
+          "spent_coals",
+          "fragmented_crown"
         ]
       ]
     ]
