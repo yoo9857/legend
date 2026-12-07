@@ -222,12 +222,36 @@
   #bag .worn span { font-size: 11px; color: #a8987e; }
   #bag .grid { display: grid; grid-template-columns: repeat(5, 56px); gap: 7px; max-height: 260px; overflow-y: auto; padding: 2px; }
   #bag p.dim { margin: 0; font-size: 12px; color: #7d6f5c; }
+  #hub { top: 132px; max-height: none; overflow: visible; }
+  #hub .stage { margin: 3px 0; padding: 2px 16px; }
+  #hub .stage b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hub .stage.next b { color: #f0d48a; }
+  #hub .stage span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #forge { position: fixed; right: 16px; top: 272px; width: 256px; display: none; box-sizing: border-box; padding: 2px 6px; font-size: 13px;
+    background: #2b1714 padding-box; border: 22px solid transparent; border-image: url(/assets/panel/side.png) 56 / 22px round; }
+  #forge h3 { margin: 0 0 6px; font-size: 13px; font-weight: normal; color: #f0d48a; letter-spacing: 3px; background: url(/assets/plaque/divider.png) center bottom / 100% 9px no-repeat; padding-bottom: 11px; }
+  #forge .purse { display: flex; align-items: center; gap: 8px; color: #ffd84a; margin-bottom: 6px; }
+  #forge .purse img { width: 22px; height: 22px; }
+  #forge .stage { display: block; width: 100%; padding: 4px 14px; font-family: inherit; font-size: 13px; color: #f0e2c0; cursor: pointer; background: none; border: 10px solid transparent; border-image: url(/assets/button/btn.png) 28 70 fill / 10px 24px stretch; }
+  #forge .stage:hover:enabled { border-image-source: url(/assets/button/btn_hover.png); }
+  #forge .stage:disabled { border-image-source: url(/assets/button/btn_disabled.png); opacity: .75; cursor: default; }
+  #forge .dim { display: block; margin-top: 6px; font-size: 11px; line-height: 1.5; color: #a8987e; }
+  #menu { position: fixed; right: 16px; bottom: 14px; display: none; gap: 8px; z-index: 4; }
+  #menu .item { position: relative; width: 74px; height: 92px; padding: 0; font-family: inherit; color: #ece2cc; cursor: pointer; background: none; border: none; }
+  #menu .item img { display: block; width: 46px; height: 46px; margin: 0 auto; padding: 10px; border-radius: 4px; box-sizing: content-box; object-fit: contain; background: url(/assets/frame/slot_passive.png) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .9)); }
+  #menu .item:hover img { filter: drop-shadow(0 0 8px #f0d48a); }
+  #menu .item.has img { filter: drop-shadow(0 0 10px rgba(127, 233, 255, .8)); }
+  #menu .item b { display: block; margin-top: 1px; font-size: 12px; font-weight: normal; color: #f0d48a; text-shadow: 0 1px 3px #000, 0 0 4px #000; }
+  #menu .item kbd { position: absolute; left: 4px; top: 2px; min-width: 14px; padding: 1px 4px; font-family: inherit; font-size: 10px; color: #f0e2c0; background: url(/assets/frame/kbd.png) center / 100% 100% no-repeat; }
+  #menu .item em { position: absolute; right: 2px; top: 0; min-width: 18px; padding: 1px 5px; border-radius: 9px; font-style: normal; font-size: 11px; color: #0b0605; background: #7fe9ff; box-shadow: 0 0 8px rgba(127, 233, 255, .7); }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="bag"></div>
 <div id="hub"></div>
+<div id="forge"></div>
+<div id="menu"></div>
 <div id="levelup"><div class="lv-title">레벨 업 · 하나를 고른다</div><div class="cards"></div><button class="reroll"></button></div>
 <div id="result"></div>
 <div id="tree"></div>

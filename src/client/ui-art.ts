@@ -35,6 +35,64 @@ export function preloadUiArt(): void {
 export const itemArtId = (name: string): string | undefined => ITEM_BASES.find((b) => name.endsWith(b.name))?.id;
 
 const holeCache = new Map<HTMLImageElement, Rect[]>();
+const boardCache = new Map<HTMLImageElement, Rect>();
+const BOARD = { dark: 90, solid: 200, share: 0.6, margin: 0.2 };
+
+function pixels(img: HTMLImageElement): Uint8ClampedArray {
+  const cv = document.createElement('canvas');
+  cv.width = img.naturalWidth;
+  cv.height = img.naturalHeight;
+  const g = cv.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+  g.drawImage(img, 0, 0);
+  return g.getImageData(0, 0, cv.width, cv.height).data;
+}
+
+function longestRun(values: number[], above: number): [number, number] {
+  let best: [number, number] = [0, values.length - 1];
+  let bestLen = -1;
+  let start = -1;
+  values.forEach((v, i) => {
+    if (v > above && start < 0) start = i;
+    const ends = start >= 0 && (v <= above || i === values.length - 1);
+    if (!ends) return;
+    const end = v > above ? i : i - 1;
+    if (end - start > bestLen) {
+      best = [start, end];
+      bestLen = end - start;
+    }
+    start = -1;
+  });
+  return best;
+}
+
+function boardOf(img: HTMLImageElement): Rect {
+  const known = boardCache.get(img);
+  if (known) return known;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const px = pixels(img);
+  const dark = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return px[i + 3] > BOARD.solid && (px[i] + px[i + 1] + px[i + 2]) / 3 < BOARD.dark;
+  };
+  const x0 = Math.floor(w * BOARD.margin);
+  const x1 = Math.ceil(w * (1 - BOARD.margin));
+  const rowShare = Array.from({ length: h }, (_, y) => {
+    let n = 0;
+    for (let x = x0; x < x1; x++) if (dark(x, y)) n++;
+    return n / (x1 - x0);
+  });
+  const [top, bottom] = longestRun(rowShare, BOARD.share);
+  const colShare = Array.from({ length: w }, (_, x) => {
+    let n = 0;
+    for (let y = top; y <= bottom; y++) if (dark(x, y)) n++;
+    return n / (bottom - top + 1);
+  });
+  const [left, right] = longestRun(colShare, BOARD.share);
+  const rect = { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
+  boardCache.set(img, rect);
+  return rect;
+}
 
 function holesOf(img: HTMLImageElement): Rect[] {
   const known = holeCache.get(img);
@@ -185,8 +243,11 @@ export function drawMinimapFrame(ctx: CanvasRenderingContext2D, x: number, y: nu
 export function drawPlaque(ctx: CanvasRenderingContext2D, id: 'title' | 'toast', cx: number, cy: number, w: number): boolean {
   const img = loadedIcon('plaque', id);
   if (!img) return false;
-  const h = (img.naturalHeight * w) / img.naturalWidth;
-  withShadow(ctx, () => ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h));
+  const k = w / img.naturalWidth;
+  const b = boardOf(img);
+  const left = cx - (b.x + b.w / 2) * k;
+  const top = cy - (b.y + b.h / 2) * k;
+  withShadow(ctx, () => ctx.drawImage(img, left, top, w, img.naturalHeight * k));
   return true;
 }
 

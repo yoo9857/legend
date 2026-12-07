@@ -2,12 +2,13 @@ import { CLASSES, MONSTERS, RULES } from '../data/content.ts';
 import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { createBag } from './bag.ts';
+import { createMenu } from './menu.ts';
 import { createOverlays } from './overlays.ts';
 import { createVfx } from './vfx.ts';
 import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
 import type { Conn } from '../net/transport.ts';
-import { isWall, zoneAt } from '../sim/map.ts';
+import { ARENA_SIZE, isWall, zoneAt } from '../sim/map.ts';
 import { arenaAir, arenaArt, arenaLight, arenaSprites, drawArenaGround } from './arena-art.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent } from '../sim/types.ts';
@@ -24,6 +25,7 @@ const TICK_MS = 50;
 const CLASS_COLOR: Record<ClassId, string> = { blade: '#e8c15a', archer: '#6fcf7a', mystic: '#6fb7ff' };
 const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';
 const MAX_FLOATERS = 70;
+const MINI_H = ARENA_SIZE * 3;
 
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const canvas = el('game') as HTMLCanvasElement;
@@ -56,6 +58,7 @@ const vfx = createVfx();
 let lastFrame = 0;
 const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
 const bag = createBag({ client: () => client, snap: () => curr?.snap });
+const menu = createMenu({ client: () => client, snap: () => curr?.snap, openBag: () => bag.toggle(), openTree: () => overlays.toggleTree(), openMap: () => overlays.toggleMap() });
 let hubKey = '';
 let levelKey = '';
 let pickedKey = '';
@@ -175,6 +178,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   if (lastPos.size > 2000) lastPos.clear();
 
   bag.render();
+  menu.render();
   renderHub(snap);
   renderLevelUp();
   overlays.render();
@@ -194,32 +198,26 @@ function renderHub(snap: Snapshot): void {
   hubBox.style.display = show ? 'block' : 'none';
   if (!show || !you) return;
   const unlocked = Math.min(STAGE_COUNT, Math.max(...snap.players.map((p) => p.cleared)) + 1);
-  const key = JSON.stringify([unlocked, you.cleared, you.gold, you.forge, you.bag.length, you.points]);
+  const key = JSON.stringify([unlocked, you.cleared]);
   if (key === hubKey) return;
   hubKey = key;
   hubBox.textContent = '';
   node('h3', '출정 — 열 편', '', hubBox);
+  const next = Math.min(unlocked, you.cleared + 1);
   for (let n = 1; n <= STAGE_COUNT; n++) {
     const st = STAGES[n];
     const open = n <= unlocked;
-    const btn = node('button', '', 'stage' + (n <= you.cleared ? ' done' : ''), hubBox) as HTMLButtonElement;
+    const btn = node('button', '', 'stage' + (n <= you.cleared ? ' done' : '') + (n === next ? ' next' : ''), hubBox) as HTMLButtonElement;
     btn.disabled = !open;
     node('b', `${n}편  ${open ? st.title : '아직 닫혀 있다'}`, '', btn);
     if (open) {
       const boss = st.bosses.length ? [...new Set(st.bosses)].map((b) => MONSTERS[b].name).join(', ') : '끝까지 버틴다';
-      node('span', `${st.place} · ${Math.round(st.duration / 60 * 10) / 10}분 · ${boss}${n <= you.cleared ? ' · 넘김' : ''}`, '', btn);
+      const meta = `${st.place} · ${Math.round(st.duration / 60 * 10) / 10}분 · ${boss}${n <= you.cleared ? ' · 넘김' : ''}`;
+      btn.title = meta;
+      if (n === next) node('span', meta, '', btn);
     }
     btn.addEventListener('click', () => client?.start(n));
   }
-  node('h3', `포가 화로  (금화 ${you.gold})`, '', hubBox);
-  const forge = node('button', `장비 벼리기 — 금화 ${you.forge}`, 'stage', hubBox) as HTMLButtonElement;
-  forge.disabled = you.gold < you.forge;
-  forge.addEventListener('click', () => client?.forge());
-  node('h3', '성장', '', hubBox);
-  const treeBtn = node('button', `경지 (K) — 수련점 ${you.points}`, 'stage' + (you.points > 0 ? ' glow' : ''), hubBox);
-  treeBtn.addEventListener('click', () => overlays.toggleTree());
-  node('button', '지도 (M)', 'stage', hubBox).addEventListener('click', () => overlays.toggleMap());
-  node('div', 'I 가방과 능력치 · 판에서 얻은 수련 경험, 금화, 장비는 남는다', 'dim', hubBox);
 }
 
 function renderLevelUp(): void {
@@ -349,10 +347,11 @@ setInterval(() => {
 }, TICK_MS);
 
 function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
-  const s = (miniScale = map.w > 100 ? 1 : 3);
+  const s = (miniScale = MINI_H / map.h);
   const cv = document.createElement('canvas');
-  cv.width = map.w * s;
-  cv.height = map.h * s;
+  cv.width = Math.round(map.w * s);
+  cv.height = Math.round(map.h * s);
+  const edge = (i: number) => Math.round(i * s);
   const g = cv.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = 'rgba(14,9,7,0.9)';
   g.fillRect(0, 0, cv.width, cv.height);
@@ -361,7 +360,7 @@ function buildMiniCanvas(map: GameMap): HTMLCanvasElement {
     for (let x = 0; x < map.w; x++) {
       if (map.ground) g.fillStyle = GROUND_MINI_COLOR[map.ground[y * map.w + x]] ?? '#5c4a34';
       if (map.ground && isWall(map, x, y)) g.globalAlpha = 0.45;
-      if (map.ground || !isWall(map, x, y)) g.fillRect(x * s, y * s, s, s);
+      if (map.ground || !isWall(map, x, y)) g.fillRect(edge(x), edge(y), edge(x + 1) - edge(x), edge(y + 1) - edge(y));
       g.globalAlpha = 1;
     }
   return cv;
@@ -694,19 +693,25 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
   });
 
   if (miniCanvas) {
-    const ins = minimapInsets(miniCanvas.width, miniCanvas.height);
-    const mx = W - miniCanvas.width - 16 - ins.r;
+    const view = Math.min(miniCanvas.width, miniCanvas.height);
+    const ox = Math.max(0, Math.min(miniCanvas.width - view, me.x * miniScale - view / 2));
+    const oy = Math.max(0, Math.min(miniCanvas.height - view, me.y * miniScale - view / 2));
+    const ins = minimapInsets(view, view);
+    const mx = W - view - 16 - ins.r;
     const my = 16 + ins.t;
-    shadeBehind(ctx, mx - ins.l - 30, my - ins.t - 30, miniCanvas.width + ins.l + ins.r + 60, miniCanvas.height + ins.t + ins.b + 60, 0.6);
-    ctx.drawImage(miniCanvas, mx, my);
-    if (!drawMinimapFrame(ctx, mx, my, miniCanvas.width, miniCanvas.height)) {
-      ctx.strokeStyle = '#4a4058';
+    shadeBehind(ctx, mx - ins.l - 30, my - ins.t - 30, view + ins.l + ins.r + 60, view + ins.t + ins.b + 60, 0.6);
+    ctx.drawImage(miniCanvas, ox, oy, view, view, mx, my, view, view);
+    if (!drawMinimapFrame(ctx, mx, my, view, view)) {
+      ctx.strokeStyle = '#5a3e28';
       ctx.lineWidth = 1;
-      ctx.strokeRect(mx - 0.5, my - 0.5, miniCanvas.width + 1, miniCanvas.height + 1);
+      ctx.strokeRect(mx - 0.5, my - 0.5, view + 1, view + 1);
     }
     const dot = (x: number, y: number, color: string, r: number) => {
+      const px = x * miniScale - ox;
+      const py = y * miniScale - oy;
+      if (px < 0 || py < 0 || px > view || py > view) return;
       ctx.fillStyle = color;
-      ctx.fillRect(mx + x * miniScale - r, my + y * miniScale - r, r * 2, r * 2);
+      ctx.fillRect(mx + px - r, my + py - r, r * 2, r * 2);
     };
     for (const m of snap.monsters) dot(m.x, m.y, '#c05050', 1);
     for (const p of snap.players) dot(p.x, p.y, p.id === c.id ? '#ffffff' : CLASS_COLOR[p.cls], 2);
@@ -741,11 +746,11 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const mine = you.run;
   if (!run || !mine) {
     const zone = curr?.snap && client?.map ? zoneAt(client.map, me.x, me.y) : undefined;
-    shadeBehind(ctx, W / 2 - 300, -40, 600, 170, 0.78);
-    drawPlaque(ctx, 'title', W / 2, 20, 320);
-    text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
-    text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#d8ccb4', 'center');
-    if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 74, 13, '#7fe9ff', 'center');
+    shadeBehind(ctx, W / 2 - 300, -30, 600, 180, 0.78);
+    drawPlaque(ctx, 'title', W / 2, 44, 320);
+    text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 50, 18, '#f0d48a', 'center');
+    text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 88, 13, '#d8ccb4', 'center');
+    if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 108, 13, '#7fe9ff', 'center');
     return;
   }
   const st = STAGES[run.stage];
@@ -755,8 +760,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const left = Math.max(0, st.duration - run.time);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   shadeBehind(ctx, W / 2 - 240, -30, 480, 170, 0.78);
-  drawPlaque(ctx, 'title', W / 2, 42, 240);
-  text(`판 레벨 ${mine.level}`, W / 2, 24, 12, '#bff3ff', 'center');
+  drawPlaque(ctx, 'title', W / 2, 45, 250);
   text(`${run.stage}편 · ${st.place}`, W / 2, 50, 15, '#f0d48a', 'center');
   if (!run.boss) {
     ctx.font = `bold 30px ${FONT}`;
@@ -764,7 +768,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     text(clock, W / 2, 84, 30, left < 20 ? '#ff9a8a' : '#ffffff', 'center');
   }
   const killY = run.boss ? 76 : 106;
-  const killText = `처치 ${mine.kills} · 금화 +${mine.gold}`;
+  const killText = `판 레벨 ${mine.level} · 처치 ${mine.kills} · 금화 +${mine.gold}`;
   ctx.font = `bold 12px ${FONT}`;
   drawHudIcon(ctx, 'kill', W / 2 - ctx.measureText(killText).width / 2 - 20, killY - 13, 16);
   text(killText, W / 2, killY, 12, '#a8987e', 'center');
@@ -820,7 +824,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   }
 
   if (run.wait > 0 && levelBox.style.display === 'none') text(`일행이 고르는 중 · ${run.wait}`, W / 2, H / 2 - 90, 18, '#bff3ff', 'center');
-  text('H 두 번 : 판 접기', W - 16, H - 14, 11, '#7d6f5c', 'right');
+  text('H 두 번 : 판 접기', W - 16, H - 116, 11, '#a8987e', 'right');
 }
 
 requestAnimationFrame(frame);
