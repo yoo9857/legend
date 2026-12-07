@@ -437,7 +437,7 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
     p.run.revives--;
     p.run.invuln = 2;
     p.hp = Math.round(p.maxHp * 0.5);
-    w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 3, c: 2 });
+    w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 3, c: 2, w: 'revive' });
     w.events.push({ e: 'heal', target: p.id, amount: p.hp });
     return;
   }
@@ -591,12 +591,13 @@ function stepMonster(w: World, m: Monster, dt: number): void {
   }
 }
 
-export function spawnProjectile(w: World, init: Omit<Projectile, 'id' | 'hit'>): void {
+export function spawnProjectile(w: World, init: Omit<Projectile, 'id' | 'hit' | 'look'> & { look?: string }): void {
   const id = w.nextId++;
-  w.projectiles.set(id, { ...init, id, hit: [] });
+  w.projectiles.set(id, { look: init.team === 0 ? 'shot' : 'foe', ...init, id, hit: [] });
 }
 
 function explode(w: World, pr: Projectile): void {
+  w.events.push({ e: 'fx', k: 'boom', x: pr.pos.x, y: pr.pos.y, r: pr.explode, c: 2, w: pr.look });
   for (const m of [...w.monsters.values()]) {
     if (dist(m.pos, pr.pos) <= pr.explode + MONSTERS[m.type].radius) hitMonster(w, m, pr.atk, pr.mult, pr.crit, pr.owner);
   }
@@ -720,8 +721,8 @@ export function snapshot(w: World) {
       elite: m.guardian,
     })),
     projectiles: [
-      ...[...w.projectiles.values()].map((p) => ({ id: p.id, team: p.team as number, x: r2(p.pos.x), y: r2(p.pos.y) })),
-      ...(w.run ? [...w.players.values()].flatMap((p) => orbPositions(w, p).map((o, i) => ({ id: 900000 + p.id * 16 + i, team: 0, x: r2(o.x), y: r2(o.y) }))) : []),
+      ...[...w.projectiles.values()].map((p) => ({ id: p.id, team: p.team as number, x: r2(p.pos.x), y: r2(p.pos.y), k: p.look })),
+      ...(w.run ? [...w.players.values()].flatMap((p) => orbPositions(w, p).map((o, i) => ({ id: 900000 + p.id * 16 + i, team: 0, x: r2(o.x), y: r2(o.y), k: 'gwebong' }))) : []),
     ],
     drops: [...w.drops.values()].map((d) => ({ id: d.id, kind: d.kind, x: r2(d.pos.x), y: r2(d.pos.y) })),
   };

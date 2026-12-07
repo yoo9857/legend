@@ -2,6 +2,7 @@ import { CLASSES, MONSTERS, SKILLS, itemScore } from '../data/content.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
+import { createVfx } from './vfx.ts';
 import type { ActionDef } from '../data/content.ts';
 import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
@@ -21,7 +22,6 @@ const RARITY_COLOR = ['#dddddd', '#6fb7ff', '#c98bff', '#ffb347'];
 const STAT_NAME: Record<StatKey, string> = { might: '근력', vigor: '체력', mind: '영력', agility: '민첩' };
 const SLOT_NAME: Record<Slot, string> = { weapon: '무기', armor: '방어구', charm: '장신구' };
 const FONT = '"Malgun Gothic", "맑은 고딕", sans-serif';
-const FX_COLOR = ['#e8c15a', '#6fcf7a', '#6fb7ff', '#ff6a5a'];
 const MAX_FLOATERS = 70;
 
 const el = (id: string) => document.getElementById(id) as HTMLElement;
@@ -54,6 +54,8 @@ let lastCd = [0, 0, 0];
 let bagOpen = false;
 let bagKey = '';
 const hubOpen = true;
+const vfx = createVfx();
+let lastFrame = 0;
 const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
 let hubKey = '';
 let levelKey = '';
@@ -130,12 +132,16 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
       if (!p) continue;
       const onPlayer = snap.players.some((pl) => pl.id === ev.target);
       floaters.push({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y, text: String(ev.amount) + (ev.crit ? '!' : ''), color: onPlayer ? '#ff6b6b' : ev.crit ? '#ffd84a' : '#ffffff', size: ev.crit ? 22 : 16, born: now });
+      vfx.onHit(p.x, p.y, ev.crit, onPlayer, now);
     } else if (ev.e === 'heal') {
       const p = at(ev.target);
       if (p) floaters.push({ x: p.x, y: p.y, text: '+' + ev.amount, color: '#7dffa0', size: 16, born: now });
     } else if (ev.e === 'die') {
       const p = at(ev.id);
-      if (p) effects.push({ kind: 'ring', x: p.x, y: p.y, r: 1.1, color: '#d9c9ff', born: now, life: 350 });
+      if (p) {
+        effects.push({ kind: 'ring', x: p.x, y: p.y, r: 1.1, color: '#d9c9ff', born: now, life: 350 });
+        vfx.onDeath(p.x, p.y, now);
+      }
     } else if (ev.e === 'level') {
       const p = at(ev.id);
       if (p) {
@@ -145,9 +151,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
     } else if (ev.e === 'loot') {
       if (ev.id === client?.id) toast = { text: `획득: ${ev.name}  (I 키로 가방 열기)`, born: now };
     } else if (ev.e === 'fx') {
-      const color = FX_COLOR[ev.c] ?? '#ffffff';
-      if (ev.k === 'arc') effects.push({ kind: 'arc', x: ev.x, y: ev.y, r: ev.r, color, born: now, life: 170, dir: ev.dir, half: ev.half });
-      else effects.push({ kind: 'ring', x: ev.x, y: ev.y, r: ev.r, color, born: now, life: 320 });
+      vfx.onFx(ev, now);
     } else if (ev.e === 'stage') {
       const st = STAGES[ev.stage];
       story = { title: `${ev.stage}편 · ${st.title}`, lines: [st.place, ...st.intro], born: now };
@@ -490,8 +494,9 @@ function frame(now: number): void {
   };
   const me = snap.players.find((p) => p.id === c.id);
   if (me) cam = at(me);
-  const sx = (x: number, y: number) => Math.round(isoX(x - cam.x, y - cam.y) + W / 2);
-  const sy = (x: number, y: number) => Math.round(isoY(x - cam.x, y - cam.y) + H / 2);
+  const shake = vfx.offset(now);
+  const sx = (x: number, y: number) => Math.round(isoX(x - cam.x, y - cam.y) + W / 2) + shake.x;
+  const sy = (x: number, y: number) => Math.round(isoY(x - cam.x, y - cam.y) + H / 2) + shake.y;
   const onGround = (wx: number, wy: number, draw: () => void) => {
     ctx.save();
     ctx.translate(sx(wx, wy), sy(wx, wy));
@@ -677,34 +682,14 @@ function frame(now: number): void {
     });
   }
 
+  const view = { ctx, sx, sy, path: groundPath };
   for (const pr of snap.projectiles) {
     const p = at(pr);
-    sprites.push({
-      depth: p.x + p.y,
-      draw: () => {
-        const x = sx(p.x, p.y);
-        const gy = sy(p.x, p.y);
-        const y = gy - 26;
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
-        ctx.beginPath();
-        ctx.ellipse(x, gy, 6, 3, 0, 0, Math.PI * 2);
-        ctx.fill();
-        const col = pr.team === 0 ? '160,230,255' : '255,110,90';
-        const grad = ctx.createRadialGradient(x, y, 1, x, y, 11);
-        grad.addColorStop(0, `rgba(${col},1)`);
-        grad.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(x, y, 11, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
-        ctx.fill();
-      },
-    });
+    if (!onScreen(sx(p.x, p.y), sy(p.x, p.y), 120)) continue;
+    sprites.push({ depth: p.x + p.y, draw: () => vfx.drawShot(view, pr, p.x, p.y, now) });
   }
 
+  vfx.drawGround(view, now);
   sprites.sort((s1, s2) => s1.depth - s2.depth);
   for (const s of sprites) s.draw();
 
@@ -733,6 +718,10 @@ function frame(now: number): void {
     }
     ctx.globalAlpha = 1;
   }
+
+  vfx.drawAir(view, now, now - lastFrame);
+  lastFrame = now;
+  if (snap.tick % 200 === 0) vfx.forget(new Set(snap.projectiles.map((pr) => pr.id)));
 
   {
     const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);

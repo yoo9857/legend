@@ -134,7 +134,7 @@ function gainRunExp(w: World, amount: number): void {
     if (r.queued > 0 && r.choices.length === 0) {
       r.queued--;
       rollChoices(w, p);
-      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 2, c: CLASS_FX[p.cls] });
+      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 2, c: CLASS_FX[p.cls], w: 'levelup' });
     }
   }
 }
@@ -152,7 +152,7 @@ export function pickUpgrade(w: World, pid: number, i: number): boolean {
       own.id = to;
       own.lv = 1;
       own.cd = 0;
-      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 4, c: CLASS_FX[p.cls] });
+      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 4, c: CLASS_FX[p.cls], w: 'evolve' });
     }
   } else if (kind === 'w') {
     const own = r.weapons.find((ws) => ws.id === key);
@@ -251,7 +251,7 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
       if (!full && d > 0.001 && (dx * dir.x + dy * dir.y) / d < cosHalf) continue;
       hitMonster(w, m, atk, s.mult, p.crit, p.id);
     }
-    w.events.push({ e: 'fx', k: 'arc', x: p.pos.x, y: p.pos.y, r: range, dir: Math.atan2(dir.y, dir.x), half: full ? Math.PI : (s.arcDeg / 2) * (Math.PI / 180), c: fx });
+    w.events.push({ e: 'fx', k: 'arc', x: p.pos.x, y: p.pos.y, r: range, dir: Math.atan2(dir.y, dir.x), half: full ? Math.PI : (s.arcDeg / 2) * (Math.PI / 180), c: fx, w: ws.id });
   } else if (def.kind === 'aura') {
     const range = s.range * mods.area;
     let any = false;
@@ -263,7 +263,7 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
     for (const o of w.players.values()) {
       if (o.alive && o.hp < o.maxHp && dist(o.pos, p.pos) <= range) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.005 * s.heal);
     }
-    if (any) w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: range, c: fx });
+    if (any) w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: range, c: fx, w: ws.id });
   } else {
     const target = nearestMonster(w, p.pos, s.range);
     if (!target) return;
@@ -283,6 +283,7 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
         crit: p.crit,
         pierce: s.pierce,
         explode: s.explode * mods.area,
+        look: ws.id,
       });
     }
   }
@@ -321,6 +322,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
     r.dash = DASH_CD - r.tree.dashCd;
     r.invuln = Math.max(r.invuln, 0.5);
     const dir = { ...p.facing };
+    const from = { ...p.pos };
     const hit = new Set<number>();
     for (let moved = 0; moved < DASH_LEN; moved += 0.2) {
       if (!moveCircle(w.map, p.pos, dir.x * 0.2, dir.y * 0.2, PLAYER_R)) break;
@@ -331,7 +333,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
         hitMonster(w, m, p.atk * mods.dmg, 1.8, p.crit, p.id);
       }
     }
-    w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 1.1, c: CLASS_FX[p.cls] });
+    w.events.push({ e: 'fx', k: 'dash', x: from.x, y: from.y, r: dist(from, p.pos), dir: Math.atan2(dir.y, dir.x), c: CLASS_FX[p.cls], w: p.cls === 'blade' ? 'rush' : 'step' });
   }
 
   for (const ws of r.weapons) fireWeapon(w, p, ws, mods, dt);
@@ -422,7 +424,7 @@ function seek(w: World, m: Monster, goal: Vec, speed: number, dt: number): void 
 }
 
 function shoot(w: World, m: Monster, dir: Vec, speed: number, reach: number, mult: number): void {
-  spawnProjectile(w, { owner: m.id, team: 1, pos: { ...m.pos }, vel: { x: dir.x * speed, y: dir.y * speed }, ttl: reach / speed, atk: m.atk, mult, crit: 0, pierce: 0, explode: 0 });
+  spawnProjectile(w, { owner: m.id, team: 1, pos: { ...m.pos }, vel: { x: dir.x * speed, y: dir.y * speed }, ttl: reach / speed, atk: m.atk, mult, crit: 0, pierce: 0, explode: 0, look: 'foe' });
 }
 
 function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
@@ -438,7 +440,7 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
     m.cd = d.cooldown;
     if (m.act === 'slam') {
       for (const p of alivePlayers(w)) if (dist(p.pos, m.pos) <= reach + 0.4) hitPlayer(w, p, m.atk, 1.3);
-      w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: reach, c: 3 });
+      w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: reach, c: 3, w: 'slam' });
     } else if (m.act === 'burst') {
       const n = 12;
       const off = w.rng.next() * Math.PI * 2;
@@ -447,6 +449,7 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
         shoot(w, m, { x: Math.cos(a), y: Math.sin(a) }, 6.5, 14, 0.8);
       }
     } else if (m.act === 'charge') {
+      const from = { ...m.pos };
       const hit = new Set<number>();
       for (let moved = 0; moved < 7; moved += 0.25) {
         if (!moveCircle(w.map, m.pos, m.aim.x * 0.25, m.aim.y * 0.25, 0.45)) break;
@@ -456,7 +459,7 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
           hitPlayer(w, p, m.atk, 1.5);
         }
       }
-      w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: d.radius + 0.8, c: 3 });
+      w.events.push({ e: 'fx', k: 'dash', x: from.x, y: from.y, r: dist(from, m.pos), dir: Math.atan2(m.aim.y, m.aim.x), c: 3, w: 'charge' });
     }
     return;
   }
@@ -487,7 +490,7 @@ function stepBoss(w: World, m: Monster, target: Player, dt: number): void {
         const spot = ringSpot(w, m.pos, 1.5, 3.5);
         if (spot) spawnMonster(w, w.rng.pick(types), spot, false);
       }
-      w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: 3.5, c: 3 });
+      w.events.push({ e: 'fx', k: 'ring', x: m.pos.x, y: m.pos.y, r: 3.5, c: 3, w: 'summon' });
       return;
     } else if (td <= 13) {
       m.pat++;
