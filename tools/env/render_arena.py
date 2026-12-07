@@ -761,6 +761,12 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='palisade':
+            for j in range(4+k%2):
+                u=-3.45+j*1.62+.32*math.sin(j+k)
+                if j%2:form('grass',u,-.61,-.03,.95,.56,.48,'foliage',12*j,j*k)
+                else:form('rail',u,-.67,-.12,.68,.34,.32,'wood',27*math.sin(k+j),j+k)
+            return
         if style=='forest':
             for j in range(5+k%2):
                 u=-3.6+j*1.45+.27*math.sin(k+j*4)
@@ -783,6 +789,23 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='palisade':
+        form('ridge_rock',.02,-1.44,-.29,8.38,2.06,.66,'shadow',0,k)
+        groups=((-3.58,4),(-.86,5 if k%2 else 4),(1.79,5))
+        for i,(start,n) in enumerate(groups):
+            if k==1 and i==1: continue
+            uend=start
+            for j in range(n):
+                u=start+j*.38+.04*math.sin(k*4+j)
+                wallheight=min(h*.68,1.65)*(.64+.24*math.sin(j*1.42+k*1.37)**2)+.23
+                form('post',u,-1.01+.17*math.sin(j+k),.12,.23,.25,wallheight,'wood',0,j+17*k)
+                uend=u
+            form('rail',(start+uend)*.5,-.85,.36,max(.4,uend-start+.38),.25,.22,'wood',-4+2*i,k+i)
+            form('rail',(start+uend)*.5,-.86,.60,max(.4,uend-start+.36),.23,.17,'wood',2*i,k+i+14)
+        if k%3==0:
+            form('moss',2.62,-.54,-.07,2.4,1.17,.76,'rock',-9,k+41)
+        else:
+            form('grass',2.9,-.27,-.03,1.35,.85,.65,'foliage',27,k)
     elif style=='vein':
         if k==0 and along:
             form('ridge_rock',-2.81,-.57,-.25,1.73,1.45,4.28,'fault',-33,k)

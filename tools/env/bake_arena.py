@@ -179,6 +179,15 @@ def theme_ground(x,y):
         color+=footprint[...,None]*(ledge[...,None]*np.array((23,16,9))-shade_course[...,None]*np.array((34,30,23))+beds[...,None])
         sprouts=clip(.58+.43*mid+.22*grit)*footprint*np.exp(-((step-.59)/.22)**2)
         color=color*(1-sprouts[...,None]*.18)+np.array((89,106,66))*sprouts[...,None]*.18
+    for cx,cy,rx,ry,angle,spacing in theme.get('furrowBeds',[]):
+        a=math.radians(angle)
+        dx,dy=x-cx,y-cy
+        u,v=math.cos(a)*dx-math.sin(a)*dy,math.sin(a)*dx+math.cos(a)*dy
+        bed_region=clip((1.02-(abs(u/rx)**5+abs(v/ry)**5)**.2+.065*broad)*7)*(1-path)
+        row=np.sin((v+.22*broad+.07*mid)*math.tau/spacing)
+        groove=np.maximum(0,-row)**2
+        halo=bed_region*(15*row-10*groove+3.5*chips)
+        color+=halo[...,None]*np.array((1.20,1.0,.60))
     sun=theme.get('dapple')
     if sun:
         canopy=noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)

@@ -4,22 +4,36 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "1": {
     "kit": "frontier1",
     "environment": "outdoor",
-    "darkness": 0.14,
+    "darkness": 0.26,
     "playerRadius": 0,
-    "ambient": "64,52,45",
-    "playerColor": "255,196,126",
-    "fireColor": "255,164,74",
-    "fireRadius": 2.4,
+    "ambient": "87,57,64",
+    "playerColor": "231,203,179",
+    "fireColor": "208,122,58",
+    "fireRadius": 0,
     "density": 0.61,
     "obstacles": [
-      "brokenpoles",
-      "willowstump",
-      "boundstone"
+      "cartwreck",
+      "burnt_hay",
+      "guardians"
     ],
     "clusters": [
       [
         "fixed",
-        27.5,
+        30.5,
+        0.5,
+        [
+          [
+            "frontier_gate",
+            0,
+            0
+          ]
+        ],
+        1,
+        []
+      ],
+      [
+        "fixed",
+        40.5,
         0.5,
         [
           [
@@ -28,34 +42,13 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        2.1,
-        [
-          "barleypatch",
-          "brokenboards"
-        ]
+        1,
+        []
       ],
       [
         "reserve",
-        18,
-        21,
-        [
-          [
-            "cartwreck",
-            0,
-            0
-          ]
-        ],
-        1.2,
-        [
-          "brokenboards",
-          "barleypatch",
-          "ruttedstones"
-        ]
-      ],
-      [
-        "reserve",
-        41,
-        15,
+        26,
+        13,
         [
           [
             "guardians",
@@ -63,61 +56,45 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.45,
+        1.04,
         [
-          "ruttedstones",
-          "barleypatch"
+          "rope_and_pegs",
+          "brokenboards"
         ]
       ],
       [
         "reserve",
-        53,
-        41,
+        18,
+        22,
         [
           [
-            "boundstone",
+            "cartwreck",
             0,
             0
           ]
         ],
-        1.25,
+        1.38,
         [
-          "barleypatch",
-          "ruttedstones",
-          "barleypatch"
+          "spill_sacks",
+          "cartwheel_shard"
         ]
       ],
       [
         "reserve",
-        9,
-        45,
+        50,
+        40,
         [
           [
-            "brokenpoles",
+            "burnt_hay",
             0,
             0
           ]
         ],
-        1.25,
+        1.22,
         [
-          "ruttedstones",
-          "brokenboards",
-          "barleypatch"
+          "scorched_straw",
+          "bundled_barley"
         ]
-      ],
-      [
-        "fixed",
-        30.5,
-        0.5,
-        [
-          [
-            "brazier",
-            0,
-            0
-          ]
-        ],
-        0,
-        []
       ]
     ]
   },
