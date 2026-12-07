@@ -121,6 +121,138 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ]
     ]
   },
+  "2": {
+    "kit": "gorge2",
+    "environment": "outdoor",
+    "darkness": 0.21,
+    "playerRadius": 3.5,
+    "ambient": "48,43,42",
+    "playerColor": "205,176,131",
+    "fireColor": "230,157,96",
+    "fireRadius": 2.65,
+    "density": 0.7,
+    "obstacles": [
+      "gorge_needles",
+      "dead_hawthorn",
+      "sandstone_toe",
+      "dry_larch"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        36.9,
+        0.5,
+        [
+          [
+            "locked_mouth",
+            0,
+            0
+          ],
+          [
+            "brazier",
+            -2.9,
+            0
+          ],
+          [
+            "brazier",
+            2.8,
+            0
+          ]
+        ],
+        1.45,
+        [
+          "fallen_sill",
+          "shale_chips"
+        ]
+      ],
+      [
+        "reserve",
+        14,
+        12,
+        [
+          [
+            "dead_hawthorn",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "washed_bones",
+          "shale_chips",
+          "badland_grass"
+        ]
+      ],
+      [
+        "reserve",
+        23,
+        43,
+        [
+          [
+            "gorge_needles",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "washed_bones",
+          "shale_chips"
+        ]
+      ],
+      [
+        "reserve",
+        49,
+        16,
+        [
+          [
+            "broken_marker",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fallen_sill",
+          "badland_grass"
+        ]
+      ],
+      [
+        "reserve",
+        53,
+        49,
+        [
+          [
+            "sandstone_toe",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "shale_chips",
+          "washed_bones",
+          "badland_grass"
+        ]
+      ],
+      [
+        "reserve",
+        8,
+        35,
+        [
+          [
+            "torn_seal_stand",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fallen_sill"
+        ]
+      ]
+    ]
+  },
   "7": {
     "kit": "cave7",
     "environment": "underground",

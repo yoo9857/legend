@@ -171,7 +171,7 @@ def shale(name,center,scale,seed,detail=3,mat=None):
     for poly in obj.data.polygons:
         poly.use_smooth=True
 
-def escarpment(k, along_x):
+def escarpment(k, along_x, terrain=None):
     h=(4.5,5.15,3.85,4.85,4.24,5.04,3.91,4.76)[k]
     nx,nz=97,54
     verts=[]
@@ -185,10 +185,16 @@ def escarpment(k, along_x):
                 crest=4.35+math.sin(math.pi*s)**.7*(h-4.35+(.43+.04*k)*math.sin(s*(5.4+k)+k)+.33*math.sin(s*(19+2*k)+k))
                 peak=math.exp(-((s-(.23+.08*(k%6)))/(.09+.02*(k%3)))**2)
                 crest+=.30+(.69 if k%3==0 else -.27)*peak
+                if terrain=='strata':
+                    crest=4.03-.21*math.cos(u*.72+k)+.39*math.sin((u+2.7)*.63+k*.57)+.12*math.sin(u*2.9+k*3)
                 z=-.16+t*(crest*.83)+.10*noise*t
                 seam=math.sin(t*math.tau*(3.3+.22*k)+2.6*s+.18*math.sin(u*2)+k*.5)
                 layer=.27*max(0,seam)**4-.16*max(0,-seam)**2
                 split=.22*math.sin(u*3.9+t*1.8+k)+.10*math.sin(u*8.7-t*2.1)
+                if terrain=='strata':
+                    ledge=.69+.12*math.cos(u*.47+k)
+                    layer=.39*math.exp(-((t-ledge)/.058)**2)+.24*math.exp(-((t-.32+.052*math.sin(u*.54))/ .06)**2)-.18*math.exp(-((t-ledge+.08)/.048)**2)
+                    split*=.63
                 gouge=0
                 if not side and k in (1,4,6):
                     for mark in range(4):
@@ -401,13 +407,13 @@ def old_cave_kit():
         column(iron,.95,[(0,.04,.04,0,0),(.25,.039,.039,.2*math.cos(a),.2*math.sin(a))],'Iron lip brace',(.28*math.cos(a),.28*math.sin(a)))
     sprite('brazier')
 
-def kit_palette(palette):
+def kit_palette(palette, edge):
     materials={}
     for name,(r,g,b) in palette.items():
         color=[(v/255)**2.12 for v in (r,g,b)]
         tone=lambda f:tuple(min(1,v*f) for v in color)
         shades=[(.16,tone(.34)),(.46,tone(.76)),(.67,tone(1.22)),(.90,tone(1.67))]
-        m=surface(name,shades,.82 if name!='glow' else .39,7.3,.42,cracks=name=='stone',bands=name in ('rock','wood','cliff'))
+        m=surface(name,shades,.82 if name!='glow' else .39,7.3,.42,cracks=name=='stone',bands=name in ('rock','wood','cliff') and not (edge=='strata' and name=='rock'))
         if name=='glow':
             bs=m.node_tree.nodes.get('Principled BSDF')
             bs.inputs['Emission Color'].default_value=(*color,1)
@@ -637,7 +643,7 @@ def kit_walls(profile,ms):
                                 x,y,z=local(-2.5+j*2.5,-.8,.09)
                                 kit_shape(['tree',x,y,z,1.7,1.4,2.7+.11*k,0,'foliage'],ms,j+k)
                 elif not low:
-                    escarpment(k,along)
+                    escarpment(k,along,edge)
                     if edge=='snow':
                         for j in range(9):
                             x,y,z=local(-3.9+j*.97,-.26,3.4+.16*math.sin(j+k))
@@ -667,7 +673,18 @@ def kit_walls(profile,ms):
 
 def shared_kit(rows):
     settings={r['kind']:json.loads(r['spec']) for r in rows if r['kind'] in ('palette','edge')}
-    ms=kit_palette(settings['palette'])
+    edge=settings['edge']['type']
+    if edge=='strata':
+        for ob in scene.objects:
+            if ob.type!='LIGHT': continue
+            ob.data.angle=.72
+            if ob.name=='Warm upper-left key':
+                ob.data.energy=2.76
+                ob.data.color=(1,.87,.71)
+            else:
+                ob.data.energy=1.30
+                ob.data.color=(.66,.76,.90)
+    ms=kit_palette(settings['palette'],edge)
     kit_walls(settings['edge'],ms)
     for r in rows:
         if r['kind']!='prop': continue

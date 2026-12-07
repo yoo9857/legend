@@ -129,7 +129,13 @@ def theme_ground(x,y):
         sub,_=bed(fractures,x+.30*mid,y+.21*broad)
         broken=clip(1-line/.085)
         height=16*tone-26*broken+14*np.exp(-((line-.096)/.075)**2)-16*clip(1-sub/.052)*clip(.27+1.61*broad)
-        color+=height[...,None]*(.65+.35*path[...,None])
+        if mode=='gravel':
+            wash=clip(.56+.53*broad+.29*mid)*(1-.73*path)
+            color+=height[...,None]*(.16+.41*wash[...,None])
+            packed=noise(x*.52+y*.11,y*.89,3.6)
+            color+=(path*(9*packed+4.6*chips))[...,None]
+        else:
+            color+=height[...,None]*(.65+.35*path[...,None])
     if mode=='dirt':
         lawn=clip(.58+.78*broad+.39*mid-1.37*path)
         color=color*(1-lawn[...,None]*.64)+ detail*lawn[...,None]*.64
