@@ -947,5 +947,130 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         ]
       ]
     ]
+  },
+  "8": {
+    "kit": "gate8",
+    "environment": "outdoor",
+    "darkness": 0.58,
+    "playerRadius": 4.1,
+    "ambient": "49,27,34",
+    "playerColor": "255,189,126",
+    "fireColor": "243,82,49",
+    "fireRadius": 3.15,
+    "density": 0.8,
+    "obstacles": [
+      "broken_jamb",
+      "chain_post",
+      "prayer_cairn"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        36.8,
+        0.5,
+        [
+          [
+            "sealed_mamun",
+            0,
+            0
+          ],
+          [
+            "guardian_west",
+            -4.6,
+            0
+          ],
+          [
+            "guardian_east",
+            4.6,
+            0
+          ],
+          [
+            "brazier",
+            -3.7,
+            0
+          ],
+          [
+            "brazier",
+            3.7,
+            0
+          ]
+        ],
+        2.97,
+        [
+          "gate_step_shards",
+          "shard_bed",
+          "ash_spill"
+        ]
+      ],
+      [
+        "reserve",
+        29,
+        18,
+        [
+          [
+            "chain_post",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "scorched_lintel",
+          "shard_bed"
+        ]
+      ],
+      [
+        "reserve",
+        40,
+        21,
+        [
+          [
+            "seal_rope",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "ash_spill",
+          "shard_bed"
+        ]
+      ],
+      [
+        "reserve",
+        47,
+        43,
+        [
+          [
+            "prayer_cairn",
+            0,
+            0
+          ]
+        ],
+        2.05,
+        [
+          "shard_bed",
+          "ash_spill",
+          "gate_step_shards"
+        ]
+      ],
+      [
+        "reserve",
+        16,
+        37,
+        [
+          [
+            "broken_jamb",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "scorched_lintel",
+          "shard_bed"
+        ]
+      ]
+    ]
   }
 };

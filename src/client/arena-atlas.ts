@@ -1,3 +1,4 @@
+import * as gate8 from './arena-atlases/gate8.ts';
 import * as hamlet6 from './arena-atlases/hamlet6.ts';
 import * as stone5 from './arena-atlases/stone5.ts';
 import * as valley4 from './arena-atlases/valley4.ts';
@@ -8,4 +9,4 @@ import * as cave7 from './arena-atlases/cave7.ts';
 
 export type ArenaAtlas = typeof cave7 & { ARENA_BACKGROUND?: string; ARENA_AIR?: string };
 
-export const ARENA_ATLASES: Record<string, ArenaAtlas> = { hamlet6, stone5, valley4, snow3, gorge2, cave7, frontier1 };
+export const ARENA_ATLASES: Record<string, ArenaAtlas> = { gate8, hamlet6, stone5, valley4, snow3, gorge2, cave7, frontier1 };
