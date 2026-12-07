@@ -37,6 +37,8 @@ function svg(parent: Element, tag: string, attrs: Record<string, string | number
 export function createOverlays(source: Source) {
   preloadIcons('tree', Object.keys(TREE));
   preloadIcons('map', ['up', 'down']);
+  preloadIcons('atlas', [...new Set(PLACES.map((p) => p.kind))]);
+  preloadIcons('misc', ['compass']);
   const treeBox = el('tree');
   const mapBox = el('atlas');
   let treeOpen = false;
@@ -148,8 +150,11 @@ export function createOverlays(source: Source) {
   }
 
   function drawPlace(g: Element, p: Place, status: string): void {
+    const art = loadedIcon('atlas', p.kind);
     const a = { class: 'icon' };
-    if (p.kind === 'town') {
+    if (art) {
+      svg(g, 'image', { class: 'art', href: art.src, x: -24, y: -30, width: 48, height: 42, preserveAspectRatio: 'xMidYMid meet' });
+    } else if (p.kind === 'town') {
       svg(g, 'path', { ...a, d: 'M-11 6 V-3 L-5 -9 L1 -3 V6 Z M2 6 V-1 L7 -6 L12 -1 V6 Z' });
     } else if (p.kind === 'castle') {
       svg(g, 'path', { ...a, d: 'M-12 8 V-6 H-8 V-2 H-4 V-10 H4 V-2 H8 V-6 H12 V8 Z' });
@@ -249,7 +254,9 @@ export function createOverlays(source: Source) {
         g.addEventListener('mouseenter', focus);
         g.addEventListener('click', focus);
       }
-      if (mapLayer === 'up') svg(sheet, 'text', { class: 'compass', x: ATLAS_W - 40, y: 40 }, '북 ↑');
+      const rose = loadedIcon('misc', 'compass');
+      if (mapLayer === 'up' && rose) svg(sheet, 'image', { class: 'rose', href: rose.src, x: ATLAS_W - 80, y: ATLAS_H - 78, width: 64, height: 64 });
+      if (mapLayer === 'up') svg(sheet, 'text', { class: 'compass', x: rose ? ATLAS_W - 48 : ATLAS_W - 40, y: rose ? ATLAS_H - 84 : 40 }, '북 ↑');
     }
 
     const detail = add(body, 'aside', 'detail');

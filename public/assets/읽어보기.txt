@@ -33,3 +33,17 @@
   - 인물은 8방향 한 장씩(인물 이름 폴더의 idle_0_00.png ~ idle_7_00.png)까지 됩니다.
   - 걷기, 공격 같은 여러 장 애니메이션은 아직 받지 않습니다.
   - 무공의 이펙트는 코드로 그립니다. 그림으로 바꾸는 길은 아직 없습니다.
+
+[UI 그림] (2026-12-07)
+  화면의 틀과 표시도 이 폴더의 묶음별 폴더에서 읽습니다. 없으면 코드로 그린 예전 모습이 나옵니다.
+  frame   무공·합·심법·보법 칸 틀(slot_*), 경지 마디 바탕(node_*), 수련점 알약(pill), 키 바탕(kbd)
+  bar     체력판(vitals), 우두머리 줄(boss), 막대(bar), 채움(fill_hp, fill_mp, fill_exp)
+  hud     금화, 처치, 시간, 능력치·수련점 구슬, 드롭(drop_*), 보법(dash)
+  panel   큰 창(window), 옆 창(side), 작은 지도 테(minimap), 설명 종이(tooltip)
+  plaque  편 이름 현판(title), 알림 띠(toast) 외
+  card    레벨업 카드(card, card_evolve, card_passive), 역할 카드(card_role)
+  button  단추(btn, btn_hover, btn_disabled), 편 목록(stage_done), 승리·패배 표지(win, lose), 다시 뽑기(reroll)
+  atlas   지도 위 땅 표시(땅의 종류 이름: town, cave ...)
+  misc    나침반(compass), 레벨업 연꽃(levelup) 외
+  item    장비(아이템 id), role 역할 문장(역할 id), screen 첫 화면 바탕(title_bg)
+  틀 그림은 안쪽을 투명하게 비웁니다. 게임이 그 구멍을 찾아 아이콘과 막대를 그 안에 그립니다.

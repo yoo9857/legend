@@ -17,6 +17,8 @@ import type { Snapshot } from '../sim/world.ts';
 import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawImageSprite, drawWall, edgeWalls, figureHeight, hasOwnImage, isoX, isoY, loadSprites, unIso } from './sprites.ts';
 import type { IsoFloor } from './sprites.ts';
 import { GROUND_MINI_COLOR, drawEnvGround, envSprites } from './env.ts';
+import { drawDrop, drawFill, drawHudIcon, drawMinimapFrame, drawPlaque, drawSlot, drawVitals, framedBar, itemArtId, minimapInsets, preloadUiArt } from './ui-art.ts';
+import type { SlotKind } from './ui-art.ts';
 
 const TICK_MS = 50;
 const CLASS_COLOR: Record<ClassId, string> = { blade: '#e8c15a', archer: '#6fcf7a', mystic: '#6fb7ff' };
@@ -55,6 +57,7 @@ let toast = { text: '', born: -1e9 };
 let bagOpen = false;
 let bagKey = '';
 preloadIcons('skill', [...Object.keys(WEAPONS), ...Object.keys(PASSIVES)]);
+preloadUiArt();
 const vfx = createVfx();
 let lastFrame = 0;
 const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
@@ -388,6 +391,9 @@ function renderBag(): void {
     const it = you.equip[slot];
     const row = add('div', '', 'row');
     add('span', SLOT_NAME[slot], 'dim', row);
+    const art = it ? itemArtId(it.name) : undefined;
+    const pic = art ? iconElement('item', art) : undefined;
+    if (pic) row.appendChild(pic);
     const name = add('span', it ? `${it.name} (${describe(it)})` : '없음', it ? '' : 'dim', row);
     if (it) name.style.color = RARITY_COLOR[it.rarity];
   }
@@ -398,6 +404,9 @@ function renderBag(): void {
     const cur = you.equip[it.slot];
     const better = !cur || itemScore(it) > itemScore(cur);
     const btn = add('button', `${better ? '▲ ' : ''}[${SLOT_NAME[it.slot]}] ${it.name} · ${describe(it)}`, 'item');
+    const art = itemArtId(it.name);
+    const pic = art ? iconElement('item', art) : undefined;
+    if (pic) btn.prepend(pic);
     btn.style.color = RARITY_COLOR[it.rarity];
     btn.addEventListener('click', () => client?.equip(it.id));
     {
@@ -551,6 +560,7 @@ function frame(now: number): void {
         draw: () => {
           const x = sx(d.x, d.y);
           const y = sy(d.x, d.y) - 6 + Math.sin(now / 250 + d.id) * 1.5;
+          if (drawDrop(ctx, d.kind, x, y)) return;
           ctx.fillStyle = '#7fe9ff';
           ctx.beginPath();
           ctx.moveTo(x, y - 6);
@@ -576,6 +586,7 @@ function frame(now: number): void {
         ctx.beginPath();
         ctx.ellipse(x, gy + 3, 8, 3, 0, 0, Math.PI * 2);
         ctx.fill();
+        if (drawDrop(ctx, d.kind, x, y)) return;
         ctx.fillStyle = d.kind === 'gold' ? '#ffd84a' : d.kind === 'potion' ? '#ff5d73' : '#c98bff';
         ctx.beginPath();
         if (d.kind === 'item') {
@@ -730,32 +741,39 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
   const me = snap.players.find((p) => p.id === c?.id);
   if (!c || !you || !me) return;
 
-  const bx = 20;
-  const by = H - 92;
-  text(`${me.name}  ·  ${CLASSES[me.cls].name}  Lv ${me.level}`, bx, by - 8, 15, '#ffffff');
-  bar(bx, by, 260, 18, me.hp / me.maxHp, '#d8453c');
-  text(`${me.hp} / ${me.maxHp}`, bx + 130, by + 14, 12, '#ffffff', 'center');
-  bar(bx, by + 24, 260, 14, me.mp / me.maxMp, '#3f7fe0');
-  text(`${me.mp} / ${me.maxMp}`, bx + 130, by + 36, 11, '#ffffff', 'center');
-  bar(bx, by + 44, 260, 5, you.exp / you.need, '#e8c15a');
-  text(`금화 ${you.gold}`, bx, by + 70, 13, '#ffd84a');
-  if (you.statPoints > 0) text(`능력치 점수 ${you.statPoints} (I 키)`, bx + 90, by + 70, 13, '#7dffa0');
+  const bx = 16;
+  const by = H - 122;
+  text(`${me.name}  ·  ${CLASSES[me.cls].name}  Lv ${me.level}`, bx + 4, by - 6, 15, '#ffffff');
+  const vit = drawVitals(ctx, bx, by, 380, [me.hp / me.maxHp, me.mp / me.maxMp, you.exp / you.need]);
+  const [hpRow, mpRow] = vit.rows;
+  text(`${me.hp} / ${me.maxHp}`, hpRow.x + hpRow.w / 2, hpRow.y + hpRow.h / 2 + 4, 12, '#ffffff', 'center');
+  text(`${me.mp} / ${me.maxMp}`, mpRow.x + mpRow.w / 2, mpRow.y + mpRow.h / 2 + 4, 11, '#ffffff', 'center');
+  const gy = vit.bottom + 18;
+  const coin = drawHudIcon(ctx, 'gold', bx + 4, gy - 14, 18) ? 24 : 0;
+  text(`금화 ${you.gold}`, bx + 4 + coin, gy, 13, '#ffd84a');
+  if (you.statPoints > 0) {
+    const pt = drawHudIcon(ctx, 'statpt', bx + 112, gy - 14, 18) ? 22 : 0;
+    text(`능력치 점수 ${you.statPoints} (I 키)`, bx + 112 + pt, gy, 13, '#7dffa0');
+  }
 
   drawSagaHud(now, snap, W, H);
 
   snap.players.forEach((p, i) => {
     const y = 26 + i * 34;
     text(`${p.name}  Lv ${p.level}${p.alive ? '' : '  (쓰러짐)'}`, 20, y, 13, CLASS_COLOR[p.cls]);
-    bar(20, y + 5, 130, 6, p.hp / p.maxHp, '#58d06a');
+    framedBar(ctx, 'bar', 20, y + 5, 130, 6, p.hp / p.maxHp, 'hp');
   });
 
   if (miniCanvas) {
-    const mx = W - miniCanvas.width - 16;
-    const my = 16;
+    const ins = minimapInsets(miniCanvas.width, miniCanvas.height);
+    const mx = W - miniCanvas.width - 16 - ins.r;
+    const my = 16 + ins.t;
     ctx.drawImage(miniCanvas, mx, my);
-    ctx.strokeStyle = '#4a4058';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(mx - 0.5, my - 0.5, miniCanvas.width + 1, miniCanvas.height + 1);
+    if (!drawMinimapFrame(ctx, mx, my, miniCanvas.width, miniCanvas.height)) {
+      ctx.strokeStyle = '#4a4058';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx - 0.5, my - 0.5, miniCanvas.width + 1, miniCanvas.height + 1);
+    }
     const dot = (x: number, y: number, color: string, r: number) => {
       ctx.fillStyle = color;
       ctx.fillRect(mx + x * miniScale - r, my + y * miniScale - r, r * 2, r * 2);
@@ -772,7 +790,11 @@ function drawHud(now: number, snap: Snapshot, W: number, H: number): void {
     text(banner.text, W / 2, H * 0.3, 54, '#f0d48a', 'center');
     ctx.globalAlpha = 1;
   }
-  if (now - toast.born < 3000) text(toast.text, W / 2, H - 150, 14, '#e2c8ff', 'center');
+  if (now - toast.born < 3000) {
+    ctx.font = `bold 14px ${FONT}`;
+    drawPlaque(ctx, 'toast', W / 2, H - 155, ctx.measureText(toast.text).width + 160);
+    text(toast.text, W / 2, H - 150, 14, '#e2c8ff', 'center');
+  }
   if (!me.alive) {
     ctx.fillStyle = 'rgba(40,0,0,0.45)';
     ctx.fillRect(0, 0, W, H);
@@ -789,6 +811,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   const mine = you.run;
   if (!run || !mine) {
     const zone = curr?.snap && client?.map ? zoneAt(client.map, me.x, me.y) : undefined;
+    drawPlaque(ctx, 'title', W / 2, 20, 320);
     text(`서관진 · 거점${zone && zone !== '서관진' ? ` · ${zone}` : ''}`, W / 2, 30, 18, '#f0d48a', 'center');
     text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#cfc8dd', 'center');
     if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 74, 13, '#7fe9ff', 'center');
@@ -796,46 +819,54 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   }
   const st = STAGES[run.stage];
 
-  bar(0, 0, W, 8, mine.exp / mine.need, '#58c8e8');
+  drawFill(ctx, 'mp', { x: 0, y: 0, w: W, h: 8 }, mine.exp / mine.need);
   text(`판 레벨 ${mine.level}`, W / 2, 26, 13, '#bff3ff', 'center');
 
   const left = Math.max(0, st.duration - run.time);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  drawPlaque(ctx, 'title', W / 2, 42, 240);
   text(`${run.stage}편 · ${st.place}`, W / 2, 50, 15, '#f0d48a', 'center');
-  if (!run.boss) text(clock, W / 2, 84, 30, left < 20 ? '#ff9a8a' : '#ffffff', 'center');
-  text(`처치 ${mine.kills} · 금화 +${mine.gold}`, W / 2, run.boss ? 72 : 104, 12, '#9a90ad', 'center');
+  if (!run.boss) {
+    ctx.font = `bold 30px ${FONT}`;
+    drawHudIcon(ctx, 'timer', W / 2 - ctx.measureText(clock).width / 2 - 32, 60, 28);
+    text(clock, W / 2, 84, 30, left < 20 ? '#ff9a8a' : '#ffffff', 'center');
+  }
+  const killY = run.boss ? 76 : 106;
+  const killText = `처치 ${mine.kills} · 금화 +${mine.gold}`;
+  ctx.font = `bold 12px ${FONT}`;
+  drawHudIcon(ctx, 'kill', W / 2 - ctx.measureText(killText).width / 2 - 20, killY - 13, 16);
+  text(killText, W / 2, killY, 12, '#9a90ad', 'center');
 
   const bosses = snap.monsters.filter((m) => m.elite && MONSTERS[m.type].patterns);
   bosses.slice(0, 2).forEach((b, i) => {
-    const bw = Math.min(520, W * 0.5);
-    const y = 96 + i * 34 + (run.boss ? 0 : 24);
-    text(MONSTERS[b.type].name, W / 2, y, 15, '#ffb3a8', 'center');
-    bar(W / 2 - bw / 2, y + 6, bw, 10, b.hp / b.maxHp, '#e0483e');
+    const bw = Math.min(440, W * 0.42);
+    const y = 142 + i * 88 + (run.boss ? 0 : 26);
+    const row = framedBar(ctx, 'boss', W / 2 - bw / 2, y, bw, 12, b.hp / b.maxHp, 'hp');
+    text(MONSTERS[b.type].name, W / 2, row.y + row.h / 2 + 5, 14, '#ffe2dc', 'center');
   });
 
-  const size = 54;
-  const gap = 8;
-  const items: { id?: string; name: string; lv: string; color: string; cd?: number }[] = [
-    ...mine.weapons.map((w) => ({ id: w.id, name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
-    ...Object.keys(mine.passives).map((k) => ({ id: k, name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#9a90ad' })),
-    { name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
+  const size = 64;
+  const gap = 6;
+  const items: { id: string; group: string; kind: SlotKind; name: string; lv: string; color: string; cd?: number }[] = [
+    ...mine.weapons.map((w) => ({ id: w.id, group: 'skill', kind: (WEAPONS[w.id].evolved ? 'evolved' : 'weapon') as SlotKind, name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
+    ...Object.keys(mine.passives).map((k) => ({ id: k, group: 'skill', kind: 'passive' as SlotKind, name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#cfc8dd' })),
+    { id: 'dash', group: 'hud', kind: 'dash', name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
   ];
   const x0 = W / 2 - (items.length * (size + gap) - gap) / 2;
   items.forEach((it, i) => {
     const x = x0 + i * (size + gap);
-    const y = H - size - 22;
-    ctx.fillStyle = 'rgba(16,13,23,0.9)';
-    ctx.fillRect(x, y, size, size);
-    ctx.strokeStyle = it.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, size, size);
-    const pic = it.id ? loadedIcon('skill', it.id) : undefined;
-    if (pic) {
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(pic, x + 2, y + 2, size - 4, size - 4);
-      ctx.globalAlpha = 1;
-    } else text(it.name.length > 4 ? it.name.slice(0, 4) : it.name, x + size / 2, y + 24, it.name.length > 3 ? 11 : 13, '#ffffff', 'center');
-    text(it.lv, x + size / 2, y + 43, 11, it.color, 'center');
+    const y = H - size - 16;
+    const pic = loadedIcon(it.group, it.id);
+    if (!drawSlot(ctx, it.kind, x, y, size, pic)) {
+      ctx.fillStyle = 'rgba(16,13,23,0.9)';
+      ctx.fillRect(x, y, size, size);
+      ctx.strokeStyle = it.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, size, size);
+      if (pic) ctx.drawImage(pic, x + 2, y + 2, size - 4, size - 4);
+    }
+    if (!pic) text(it.name.length > 4 ? it.name.slice(0, 4) : it.name, x + size / 2, y + 28, it.name.length > 3 ? 11 : 13, '#ffffff', 'center');
+    text(it.lv, x + size / 2, y + size - 7, 11, it.color, 'center');
     if (it.cd && it.cd > 0.05) {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       const part = Math.min(1, it.cd / RULES.dash_cd);

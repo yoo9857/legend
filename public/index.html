@@ -156,6 +156,50 @@
   #result button { margin-top: 18px; padding: 9px 26px; font-family: inherit; font-size: 14px; background: #2a2437; color: #fff;
     border: 1px solid #5a4f6e; border-radius: 6px; cursor: pointer; }
   #result button:hover { background: #3b3350; }
+  #join { background: linear-gradient(rgba(7, 6, 10, .3), rgba(7, 6, 10, .85)), url(/assets/screen/title_bg.png) center / cover; }
+  .cls { background: none; border: 20px solid transparent; border-image: url(/assets/card/card_role.png) 70 fill / 22px stretch; border-radius: 0; padding: 6px 6px 10px; }
+  .cls:hover { filter: drop-shadow(0 0 10px var(--c)); }
+  .cls img { display: block; width: 76px; height: 76px; margin: 0 auto 8px; border-radius: 50%; }
+  .keys kbd, .card kbd { background: url(/assets/frame/kbd.png) center / 100% 100% no-repeat; border: none; color: #f0e2c0; padding: 3px 9px; }
+  #hub, #bag { background: #2b1714 padding-box; border: 26px solid transparent; border-image: url(/assets/panel/side.png) 56 / 26px round; border-radius: 0; padding: 2px 6px; box-sizing: border-box; }
+  #hub h3, #bag h3 { border-bottom: none; background: url(/assets/plaque/divider.png) center bottom / 100% 9px no-repeat; padding-bottom: 11px; }
+  #tree .panel, #atlas .panel, #result .box { background: radial-gradient(ellipse at center, #241210, #170a09 70%) padding-box; border: 34px solid transparent; border-image: url(/assets/panel/window.png) 96 / 34px round; border-radius: 0; }
+  #hub .stage, #bag button, #tree header button, #atlas header button, #levelup .reroll, #result button, .detail .go {
+    background: none; border: 10px solid transparent; border-image: url(/assets/button/btn.png) 28 70 fill / 10px 24px stretch; border-radius: 0; }
+  #hub .stage:hover:enabled, #bag button:hover, #tree header button:hover:enabled, #atlas header button:hover, #levelup .reroll:hover:enabled, #result button:hover, .detail .go:hover:enabled {
+    background: none; border-image-source: url(/assets/button/btn_hover.png); }
+  #hub .stage:disabled, #tree header button:disabled, #levelup .reroll:disabled, .detail .go:disabled { border-image-source: url(/assets/button/btn_disabled.png); opacity: .75; }
+  #hub .stage.done { border-image: url(/assets/button/stage_done.png) 26 64 fill / 10px 22px stretch; }
+  #hub .stage.glow { border-image-source: url(/assets/button/btn_hover.png); }
+  #atlas .tab.sel { border-image-source: url(/assets/button/btn_hover.png); }
+  #levelup .reroll::before { content: ''; display: inline-block; width: 20px; height: 20px; vertical-align: -5px; margin-right: 6px; background: url(/assets/button/reroll.png) center / contain no-repeat; }
+  #levelup .lv-title::before { content: ''; display: block; width: 76px; height: 72px; margin: 0 auto 6px; background: url(/assets/misc/levelup.png) center / contain no-repeat; }
+  .card { background: none; border: 22px solid transparent; border-image: url(/assets/card/card.png) 96 fill / 40px stretch; border-radius: 0; padding: 4px 2px 30px; }
+  .card:hover { filter: drop-shadow(0 0 10px rgba(127, 233, 255, .45)); }
+  .card.evolve { border-image-source: url(/assets/card/card_evolve.png); box-shadow: none; filter: drop-shadow(0 0 14px rgba(255, 216, 74, .4)); }
+  .card.passive { border-image: url(/assets/card/card_passive.png) 44 fill / 20px stretch; }
+  .card.passive b { color: #5a2410; }
+  .card.passive span { color: #2e2418; }
+  .card.passive i { color: #6a4a20; }
+  .card.passive em { color: #8a5a10; }
+  .card.passive small { color: #7a4a18; }
+  .tnode { background: none; border: 9px solid transparent; border-image: url(/assets/frame/node_lock.png) 34 fill / 9px stretch; border-radius: 4px; }
+  .tnode.pic { border-image-slice: 34; }
+  .tnode.open { border-image-source: url(/assets/frame/node_open.png); }
+  .tnode.on { border-image-source: url(/assets/frame/node_on.png); }
+  .tnode.max { border-image-source: url(/assets/frame/node_max.png); }
+  .tnode.seal { border-image: url(/assets/frame/node_seal.png) 30 60 / 9px 18px stretch; border-radius: 4px; }
+  #tree .pts, #atlas .pts { border: 8px solid transparent; border-image: url(/assets/frame/pill.png) 30 50 fill / 8px 16px stretch; border-radius: 0; padding: 0 8px; color: #f0e2c0; }
+  #result h2::before { content: ''; display: block; width: 120px; height: 120px; margin: 0 auto 6px; background: center / contain no-repeat; }
+  #result h2.win::before { background-image: url(/assets/button/win.png); }
+  #result h2.lose::before { background-image: url(/assets/button/lose.png); }
+  #bag .row img { margin-left: auto; margin-right: 6px; width: 22px; height: 22px; border-radius: 4px; }
+  #bag .item img { width: 22px; height: 22px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+  #atlas .place .art { filter: drop-shadow(0 1px 2px #000); }
+  #atlas .place.far .art { filter: grayscale(1) brightness(.6); }
+  #atlas .place.done .art { filter: drop-shadow(0 0 4px #f0d48a); }
+  #atlas .place.focus .art { filter: drop-shadow(0 0 6px #7fe9ff); }
+  #atlas .rose { opacity: .85; }
 </style>
 </head>
 <body>
@@ -172,9 +216,9 @@
     <div class="sub">몰려오는 마물 떼를 버텨 열 편을 넘는 협동 퇴마 RPG (가제, 개발 중 화면)</div>
     <input id="name" maxlength="12" placeholder="이름" value="퇴마사">
     <div class="classes">
-      <button class="cls" data-cls="blade" style="--c:#e8c15a"><b>검객</b><span>검로. 붙어서 벤다. 체력이 높다.<br>단절로 시작 · 보법이 돌진참</span></button>
-      <button class="cls" data-cls="archer" style="--c:#6fcf7a"><b>궁사</b><span>궁로. 멀리서 쏜다. 빠르다.<br>유성으로 시작</span></button>
-      <button class="cls" data-cls="mystic" style="--c:#6fb7ff"><b>술사</b><span>주로. 터뜨리고 씻는다.<br>영탄으로 시작</span></button>
+      <button class="cls" data-cls="blade" style="--c:#e8c15a"><img src="/assets/role/blade.png" alt=""><b>검객</b><span>검로. 붙어서 벤다. 체력이 높다.<br>단절로 시작 · 보법이 돌진참</span></button>
+      <button class="cls" data-cls="archer" style="--c:#6fcf7a"><img src="/assets/role/archer.png" alt=""><b>궁사</b><span>궁로. 멀리서 쏜다. 빠르다.<br>유성으로 시작</span></button>
+      <button class="cls" data-cls="mystic" style="--c:#6fb7ff"><img src="/assets/role/mystic.png" alt=""><b>술사</b><span>주로. 터뜨리고 씻는다.<br>영탄으로 시작</span></button>
     </div>
     <div class="keys">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 &nbsp;·&nbsp; 무공은 저절로 나간다 &nbsp;·&nbsp; <kbd>Space</kbd> 보법(회피)<br>
