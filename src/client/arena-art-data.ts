@@ -1195,5 +1195,113 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         ]
       ]
     ]
+  },
+  "10": {
+    "kit": "vein10",
+    "environment": "underground",
+    "darkness": 0.8,
+    "playerRadius": 4.55,
+    "ambient": "9,17,38",
+    "playerColor": "169,218,255",
+    "fireColor": "75,156,240",
+    "fireRadius": 3.15,
+    "density": 0.59,
+    "obstacles": [
+      "mineral-fault",
+      "shattered-ore",
+      "split-bluestone"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        36.9,
+        0.5,
+        [
+          [
+            "southern-keyway",
+            0,
+            0
+          ],
+          [
+            "brazier",
+            -3.5,
+            0
+          ],
+          [
+            "brazier",
+            3.5,
+            0
+          ]
+        ],
+        1.45,
+        []
+      ],
+      [
+        "reserve",
+        18,
+        18,
+        [
+          [
+            "mineral-fault",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "shallow-shelf",
+          "vein-spall"
+        ]
+      ],
+      [
+        "reserve",
+        48,
+        22,
+        [
+          [
+            "ore-chamber",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "low-glint"
+        ]
+      ],
+      [
+        "reserve",
+        45,
+        49,
+        [
+          [
+            "shattered-ore",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "broken-threshold"
+        ]
+      ],
+      [
+        "reserve",
+        13,
+        45,
+        [
+          [
+            "split-bluestone",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "low-glint",
+          "shallow-shelf"
+        ]
+      ]
+    ]
   }
 };

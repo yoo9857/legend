@@ -171,7 +171,7 @@ def shale(name,center,scale,seed,detail=3,mat=None):
     for poly in obj.data.polygons:
         poly.use_smooth=True
 
-def escarpment(k, along_x, terrain=None):
+def escarpment(k, along_x, terrain=None, mineral=None):
     h=(4.5,5.15,3.85,4.85,4.24,5.04,3.91,4.76)[k]
     nx,nz=97,54
     verts=[]
@@ -220,6 +220,22 @@ def escarpment(k, along_x, terrain=None):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode='OBJECT')
+    if mineral is not None:
+        normal=Vector((0,-.014,0) if along_x else (.014,0,0))
+        def point(i,j):
+            return tuple(Vector(verts[nx*nz+j*nx+i])+normal)
+        for seam in range(2+k%2):
+            start=3+seam*32+(k*3)%7
+            indices=[(i,min(nz-5,max(4,round(nz*(.26+seam*.16)+4.4*math.sin(i*.155+k*2)+2.8*math.sin(i*.47+k+seam))))) for i in range(start,min(nx-3,start+25+(k+seam)%10))]
+            if len(indices)<4: continue
+            split=len(indices)//2
+            first=[point(i,j) for i,j in indices[:split+1]]
+            second=[point(i,j) for i,j in indices[split+2:]]
+            strand('Raw mineral fault',first,.014+seam*.004,mineral)
+            if len(second)>1: strand('Buried continuation',second,.012,mineral)
+            ii,jj=indices[split]
+            spur=[point(ii+t,min(nz-3,jj+round(t*.72))) for t in range(0,min(10,nx-ii))]
+            if len(spur)>1: strand('Thin branch of ore',spur,.009,mineral)
     for i in range(5+k):
         u=rng.uniform(-cliff_span*.46,cliff_span*.46)
         dims=(rng.uniform(.29,.69),rng.uniform(.33,.68),rng.uniform(.29,.83))
@@ -670,7 +686,7 @@ def kit_walls(profile,ms):
                                 x,y,z=local(-2.5+j*2.5,-.8,.09)
                                 kit_shape(['tree',x,y,z,1.7,1.4,2.7+.11*k,0,'foliage'],ms,j+k)
                 elif not low:
-                    escarpment(k,along,edge)
+                    escarpment(k,along,edge,ms.get('glow') if edge=='vein' else None)
                     if edge=='snow':
                         for j in range(9):
                             x,y,z=local(-3.9+j*.97,-.26,3.4+.16*math.sin(j+k))
