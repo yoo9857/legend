@@ -233,12 +233,12 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "3": {
     "kit": "snow3",
     "environment": "outdoor",
-    "darkness": 0.12,
-    "playerRadius": 2.7,
-    "ambient": "78,101,132",
-    "playerColor": "191,213,234",
-    "fireColor": "223,162,103",
-    "fireRadius": 2.55,
+    "darkness": 0.22,
+    "playerRadius": 2.15,
+    "ambient": "83,95,112",
+    "playerColor": "222,239,250",
+    "fireColor": "232,235,255",
+    "fireRadius": 0,
     "density": 0.68,
     "obstacles": [
       "snow_pine",

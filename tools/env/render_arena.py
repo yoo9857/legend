@@ -616,6 +616,39 @@ def kit_shape(record,materials,seed):
         shale('Fractured standing slab',pt(0,0,h*.43),(w*.47,d*.52,h*.69),seed,3,mat)
         for j in range(3):
             angular_wood('Mineral seam',pt(-w*.43,-d*.21,h*(.25+j*.18)),pt(w*.43,-d*.19,h*(.27+j*.18)),.013,highlight,5)
+    elif shape=='frozen_fall':
+        silver=materials.get('ice_silver',mat)
+        vertices=[]
+        faces=[]
+        for j in range(15):
+            t=j/14
+            for i in range(16):
+                u=i/15-.5
+                px=w*u*(1+.11*math.sin(t*8))
+                py=.14*math.cos(i*1.77)-.04*math.sin(j*.86)-(1-t)*.21
+                vertices.append(pt(px,py,h*t*(.92+.07*math.cos(i*.59))))
+                k=len(vertices)-1
+                if j and i: faces.append((k,k-16,k-17,k-1))
+        mesh('Frozen waterfall layered central curtain',vertices,faces,mat,True)
+        for i in range(13):
+            u=w*((i+.5)/13-.5)
+            relief=d*(.19*math.cos(i*1.75)-.09*math.sin(i*.49))
+            height=h*(.80+.19*math.sin(i*.91+seed)**2)
+            points=[pt(u*.95,relief,-.12),pt(u,relief*.72,height*.29),pt(u+math.sin(i)*w*.04,relief-.18,height*.76),pt(u+.04,relief,height)]
+            for j in range(3):
+                angular_wood('Frozen flow ridge',points[j],points[j+1],w*(.065-j*.008),mat if i%4 else silver,7)
+            if i%3:
+                strand('Frozen fracture glint',[pt(u+.05,relief-.10,height*t) for t in (.06,.23,.42,.56,.72)],.010,silver)
+    elif shape=='pole_cloth':
+        angular_wood('Cairn offering tie pole',pt(0,.04,0),pt(.035,.015,h*1.39),.018,wood,7)
+        for i in range(3):
+            zz=h*(.88+i*.17)
+            vs=[]
+            for j in range(7):
+                t=j/6
+                for width in (-.023,.023):
+                    vs.append(pt(w*.5*t+.015,width+i*.036+.022*math.sin(j+i),zz-h*(.62+i*.10)*t))
+            mesh('Worn cairn cloth',vs,[(j,j+1,j+3,j+2) for j in range(0,12,2)],mat if i else highlight)
     elif shape=='katsura':
         trunk=materials.get('bark_wet',wood)
         colors=[materials.get(key,mat) for key in ('canopy_dark','heart_leaf','canopy_gold','heart_amber')]
@@ -761,6 +794,12 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='snow':
+            for j in range(3+k%2):
+                u=-2.94+j*2.11+.31*math.sin(j+k)
+                hh=.38+.51*math.sin(j*1.41+k)**2
+                form('snow',u,-.78,-.16,1.62+j%2*.29,1.62,hh,'rock',-23+14*j,k*8+j)
+            return
         if style=='palisade':
             for j in range(4+k%2):
                 u=-3.45+j*1.62+.32*math.sin(j+k)
@@ -789,6 +828,15 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='snow':
+        for j in range(3+k%3):
+            u=-3.32+j*(6.64/(2+k%3))
+            hh=h*(1.04+.48*math.cos(j*1.96+k))
+            if k==0: hh=h*([.50,2.7,1.10][j])
+            span=1.5+(j%2)*.67
+            v=-.95+.19*math.sin(j+k)
+            form('ridge_rock',u,v,-.23,span,2.26,hh,'rock',15*math.sin(j+k),k*9+j)
+            form('snow',u+.09,v-.09,hh*.61,span*.79,1.65,hh*.34,'rock',-12*math.cos(j+k),k*9+j+41)
     elif style=='palisade':
         form('ridge_rock',.02,-1.44,-.29,8.38,2.06,.66,'shadow',0,k)
         groups=((-3.58,4),(-.86,5 if k%2 else 4),(1.79,5))
@@ -962,6 +1010,6 @@ ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=('
 if round2:
     atlas=root/'src'/'client'/'arena-atlases'/f'{kit}.ts'
     with atlas.open('a',encoding='utf-8',newline='\n') as f:
-        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature') if n in round2}
+        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift') if n in round2}
         f.write('\nimport type { Round2Art } from "../arena-atlas.ts";\n\nexport const ARENA_ROUND2: Round2Art = '+json.dumps(client,separators=(',',':'))+';\n')
 print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)

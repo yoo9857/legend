@@ -296,6 +296,15 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
       const y = (((v >>> 12) % h) + now*(.025+(v%5)*.007)) % h;
       ctx.fillRect(x,y,1+(v%5)*.37,1+(v%3)*.27);
     }
+    if (arena.atlas.ARENA_ROUND2?.spindrift) {
+      ctx.fillStyle = 'rgba('+(tint??'238,244,242')+',.26)';
+      for(let i=0;i<23;i++){
+        const v=variation(i,27);
+        const x=((v%w)+now*(.033+(v%7)*.006))%w;
+        const y=h*(.61+(v%37)*.009)+Math.sin(now*.003+v)*5;
+        ctx.fillRect(x,y,3+v%8,.66);
+      }
+    }
   } else if (air === 'embers' || air === 'motes') {
     ctx.fillStyle = 'rgba(' + (tint ?? '224,166,103') + ',.30)';
     for (let i=0;i<26;i++) {

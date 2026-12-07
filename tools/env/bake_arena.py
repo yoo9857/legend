@@ -238,6 +238,29 @@ def theme_ground(x,y):
             lip=np.exp(-((bond-.10)/.067)**2)
             coverage=clip((1.12-edge_dist)*5)
             color+=(coverage*(19*tone-39*joint+18*lip-11*grit))[...,None]
+        if mode=='snow':
+            for track in theme.get('snowTracks',[]):
+                px,py,mx,my,qx,qy,_=track['route']
+                if np.min(x)>max(px,mx,qx)+1 or np.max(x)<min(px,mx,qx)-1 or np.min(y)>max(py,my,qy)+1 or np.max(y)<min(py,my,qy)-1: continue
+                length=math.hypot(qx-px,qy-py)
+                count=max(2,round(length/track['stride']))
+                for j in range(count):
+                    t=(j+.5)/count
+                    cx=(1-t)**2*px+2*(1-t)*t*mx+t*t*qx
+                    cy=(1-t)**2*py+2*(1-t)*t*my+t*t*qy
+                    if not (np.min(x)-.5<cx<np.max(x)+.5 and np.min(y)-.5<cy<np.max(y)+.5): continue
+                    ux=(1-t)*(mx-px)+t*(qx-mx)
+                    uy=(1-t)*(my-py)+t*(qy-my)
+                    ratio=math.hypot(ux,uy) or 1
+                    ux,uy=ux/ratio,uy/ratio
+                    foot=.115 if j%2 else -.115
+                    fx,fy=x-cx+uy*foot,y-cy-ux*foot
+                    d=((fx*ux+fy*uy)/track['length'])**2+((fx*uy-fy*ux)/track['width'])**2
+                    color-=(21*np.exp(-d*2.13))[...,None]
+            cap=theme.get('openSnowCeiling',255)
+            luminance=color @ np.array([.299,.587,.114])
+            color-=np.maximum(0,luminance-cap)[...,None]
+
         if theme.get('mineral'):
             molten=theme['mineral']
             glow_alpha=np.zeros(x.shape)
