@@ -184,6 +184,20 @@ def theme_ground(x,y):
         rill=clip(1-pits/.037)*path*clip(.16+.65*mid)
         relief=(3 if refined else 16)*(surface(x+.15,y-.15,.6)-surface(x-.11,y+.11,.6))
         color+=(relief+5*breeze-rill*13)[...,None]
+        ruts=refined.get('roadRuts') if refined else None
+        if ruts:
+            offset,softness,depth,edge_light=ruts
+            def lane(shift):
+                return path_distance(x+shift,y,theme['paths'][0])*theme['paths'][0][-1]
+            track=np.minimum(lane(offset),lane(-offset))
+            road_tint=refined.get('roadTint')
+            if road_tint:
+                road_distance=path_distance(x,y,theme['paths'][0])
+                wear=clip((1-road_distance+.12*mid)*1.9)*road_tint[3]
+                road=np.array(road_tint[:3])+(7*mid+4*chips)[...,None]
+                color=color*(1-wear[...,None])+road*wear[...,None]
+            relief=-depth*np.exp(-(track/softness)**2)+edge_light*np.exp(-((track-softness*1.8)/softness)**2)
+            color+=(path*relief*clip(.61+.45*mid+.14*chips))[...,None]
     elif mode=='snow':
         wind=(surface(x+24,y,2.8) if refined else noise(x*.28+y*.14,y*2.6,2.8))*6
         scoured=clip((.25-broad+.22*mid)*.69)
@@ -531,6 +545,14 @@ if theme and (out/f'{kit}_barleypatch.png').is_file():
         x,y=rand.uniform(.5,size-.5),rand.uniform(.5,size-.5)
         mixing=math.sin(x*.64+math.sin(y*.49)*2.4)+.63*math.cos(y*.72)
         if mixing < rand.uniform(-.82,1) or any(float(path_distance(np.array(x),np.array(y),route))<1.1 for route in theme.get('paths',[])): continue
+        if refined and refined.get('cropStampsOnly'):
+            inside=False
+            for cx,cy,rx,ry,angle,_ in theme['furrowBeds']:
+                c,s=math.cos(math.radians(angle)),math.sin(math.radians(angle))
+                dx,dy=x-cx,y-cy
+                along,across=(dx*c-dy*s)/rx,(dx*s+dy*c)/ry
+                inside|=abs(along)**5+abs(across)**5<.89
+            if not inside:continue
         u,v=project(x,y)
         r=rand.uniform(.20,.63)
         stamp=grass.resize((round(grass.width*r),round(grass.height*r)),Image.Resampling.LANCZOS)
