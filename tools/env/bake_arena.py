@@ -196,6 +196,40 @@ def theme_ground(x,y):
         dampcut=clip(1-cobble/.062)*theme['riverbedCracks']
         base=np.array(theme['riverbedColor'])+(12*tone-18*dampcut+6*chips)[...,None]
         color=color*(1-silt[...,None]*.77)+base*silt[...,None]*.77-cut[...,None]*np.array([22,15,9])
+    if theme.get('halves'):
+        halves=theme['halves']
+        west,east=halves['west'],halves['east']
+        basis=clip(.52+.61*broad+.13*mid)
+        coarse=(y+west['angle']*x+.34*broad)/west['courses']
+        course=coarse-np.floor(coarse)
+        run=path_distance(x,y,west['channel'])
+        wet=clip((1-run)*10)
+        strata=np.exp(-((course-.16)/.11)**2)-np.exp(-((course-.39)/.11)**2)
+        cold=np.array(west['shadow'])+(np.array(west['base'])-np.array(west['shadow']))*basis[...,None]
+        cold+=(20*strata+12*mid-12*wet)[...,None]
+        line,tone=bed(slabs,x*east['scale']+.23*mid,y*east['scale']+.22*chips)
+        hot=np.array(east['shadow'])+(np.array(east['base'])-np.array(east['shadow']))*basis[...,None]
+        hot+=(19*tone+10*grit)[...,None]+np.exp(-((line-.087)/.067)**2)[...,None]*np.array(east['rim'])*.23
+        hot-=clip(1-line/.062)[...,None]*np.array(east['crack'])*.76
+        split=clip(.5+(x-halves['at']+.15*broad)/halves['blend'])
+        color=color*.28+(cold*(1-split[...,None])+hot*split[...,None])*.72
+    if theme.get('ritualDivide'):
+        spec=theme['ritualDivide']
+        x0,y0,x1,y1,x2,y2=spec['curve']
+        t=clip((y-y0)/(y2-y0))
+        midline=(1-t)**2*x0+2*(1-t)*t*x1+t*t*x2
+        v=x-midline
+        footprint=clip((spec['bedWidth']*.5-abs(v))*24)
+        color=color*(1-.73*footprint[...,None])+np.array(spec['interior'])*.73*footprint[...,None]
+        rail=np.exp(-((abs(v)-spec['rails'])/spec['railWidth'])**2)
+        repeat=(y/spec['repeat']+.5)%1-.5
+        diamond=abs(v)*2.4+abs(repeat)*3.6
+        inset=np.exp(-((diamond-.47)/.08)**2)*(abs(v)<.36)
+        for cy in spec['knots']:
+            radius=np.hypot(v,(y-cy)*.56)
+            rail=np.maximum(rail,np.exp(-((radius-spec['jointRadius'])/.052)**2))
+        color=color*(1-.72*rail[...,None])+np.array(spec['border'])*.72*rail[...,None]
+        color+=np.array(spec['glyph'])*inset[...,None]*.54
     sun=theme.get('dapple')
     if sun:
         canopy=noise(x*.84+y*.24,y*.84,.37)+.36*noise(x+.3*y,y*.88,1.6)

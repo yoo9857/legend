@@ -63,7 +63,11 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
         const mid = i + CLIFF_SPAN / 2;
         const hash = variation(mid + (alongX ? 0 : 91), edge * 2);
         let k = (hash >>> 10) % CLIFF_VARIANTS;
-        if (k === last) k = (k + 1 + hash % (CLIFF_VARIANTS - 1)) % CLIFF_VARIANTS;
+        const bisect = arena.atlas.ARENA_ROUND2?.splitWall;
+        const count = bisect === undefined ? CLIFF_VARIANTS : CLIFF_VARIANTS/2;
+        const offset = bisect === undefined || (alongX ? mid : edge) < bisect ? 0 : count;
+        k = k % count + offset;
+        if (k === last) k = (k - offset + 1 + hash % (count - 1)) % count + offset;
         last = k;
         if (!near && arena.atlas.ARENA_ROUND2?.wallFeature?.some(([side,at]) => side === axis && Math.abs(mid-at) < CLIFF_SPAN/2)) continue;
         add('wall_' + (near ? 'low_' : '') + axis + k, alongX ? mid : edge, alongX ? edge : mid);
@@ -279,7 +283,7 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
     mask.globalCompositeOperation = 'destination-out';
     shine(mask,x,y,r,'rgba(0,0,0,.99)','transparent',.12);
     mask.globalCompositeOperation = 'source-over';
-    shine(mask,x,y,r,'rgba(' + (pulse?.[0] ?? arena.settings.fireColor) + ','+((pulse?.[2] ?? .32)*flicker)+')','transparent');
+    shine(mask,x,y,r,'rgba(' + (arena.atlas.ARENA_ROUND2?.lightTints?.[f.key] ?? pulse?.[0] ?? arena.settings.fireColor) + ','+((pulse?.[2] ?? .32)*flicker)+')','transparent');
   }
   ctx.drawImage(shade,0,0,w,h);
   mineralGlow(ctx,arena,sx,sy,w,h,now);

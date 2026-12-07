@@ -1353,12 +1353,12 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "9": {
     "kit": "barrier9",
     "environment": "underground",
-    "darkness": 0.71,
-    "playerRadius": 4.7,
-    "ambient": "22,14,36",
-    "playerColor": "217,175,242",
-    "fireColor": "176,111,247",
-    "fireRadius": 3.05,
+    "darkness": 0.68,
+    "playerRadius": 4.4,
+    "ambient": "12,10,32",
+    "playerColor": "180,169,226",
+    "fireColor": "210,71,159",
+    "fireRadius": 2.25,
     "density": 0.52,
     "obstacles": [
       "west-jamb",
@@ -1375,14 +1375,9 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             "western-seal",
             0,
             0
-          ],
-          [
-            "brazier",
-            2.5,
-            0
           ]
         ],
-        1.45,
+        1.2,
         []
       ],
       [
@@ -1394,20 +1389,15 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             "eastern-crown",
             0,
             0
-          ],
-          [
-            "brazier",
-            -2.5,
-            0
           ]
         ],
-        1.45,
+        1.2,
         []
       ],
       [
         "reserve",
-        15,
-        22,
+        14,
+        36,
         [
           [
             "west-jamb",
@@ -1415,16 +1405,16 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.28,
         [
-          "fallen-ward",
-          "restraint-scraps"
+          "flat-blue-inlay",
+          "cord-tail"
         ]
       ],
       [
         "reserve",
-        48,
-        27,
+        49,
+        38,
         [
           [
             "east-shard",
@@ -1432,16 +1422,16 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.28,
         [
-          "east-scree",
-          "split-gravel"
+          "magenta-chips",
+          "east-scree"
         ]
       ],
       [
         "reserve",
-        21,
-        49,
+        30,
+        29,
         [
           [
             "marker-knot",
@@ -1449,26 +1439,10 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.18,
         [
-          "seal-platform",
-          "fallen-ward"
-        ]
-      ],
-      [
-        "reserve",
-        43,
-        50,
-        [
-          [
-            "east-shard",
-            0,
-            0
-          ]
-        ],
-        1.42,
-        [
-          "east-scree"
+          "stone-buckles",
+          "restraint-scraps"
         ]
       ]
     ]

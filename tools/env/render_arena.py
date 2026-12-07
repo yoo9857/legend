@@ -434,6 +434,10 @@ def kit_palette(palette, edge):
             bs=m.node_tree.nodes.get('Principled BSDF')
             bs.inputs['Emission Color'].default_value=(*color,1)
             bs.inputs['Emission Strength'].default_value=.78
+        if edge=='barrier' and name=='cold_glow':
+            bs=m.node_tree.nodes.get('Principled BSDF')
+            bs.inputs['Emission Color'].default_value=(*color,1)
+            bs.inputs['Emission Strength'].default_value=1.08
         if edge=='vein' and name=='fault':
             nodes,links=m.node_tree.nodes,m.node_tree.links
             bs=nodes.get('Principled BSDF')
@@ -806,6 +810,15 @@ def sculpt_edge(profile,ms,k,axis,low):
     heights=profile.get('ridges',[1.2,2.8,1.5,3.9,2.2,3.3,1.0,2.6])
     h=heights[k%len(heights)]
     if low:
+        if style=='barrier':
+            for j in range(4):
+                u=-3.31+j*2.09+.13*math.sin(j+k)
+                if k<4:
+                    form('slab',u,-.86,-.18,1.13,.72,.27,'stone',-34+j*13,k+j)
+                    form('rail',u+.37,-.54,-.19,.68,.18,.24,'wood',21*j,k+j)
+                else:
+                    form('ridge_rock',u,-.67,-.15,.94,.96,.23+j%3*.18,'east',19*j,k+j)
+            return
         if style=='strata':
             for j in range(3+k%3):
                 u=-3.31+j*6.68/(2+k%3)
@@ -847,6 +860,22 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='barrier':
+        if k<4:
+            form('ridge_rock',-.47,-2.05,-.41,7.38,2.75,2.13+h*.48,'rock',-4*k,k)
+            form('rift_boulder',-2.93+k*.16,-1.34,-.20,1.88,1.79,3.46+h*.29,'stone',23,k)
+            form('ridge_rock',2.74,-1.73,-.18,2.45,2.07,3.14+h*.33,'west',-24,k+9)
+            form('beam',-.42,-1.48,1.45,3.88,.50,1.11,'shadow',-13,k)
+            for j in range(2+k%2):
+                u=-3.35+j*2.53
+                form('post',u,-.61,-.05,.19,.20,.81+.11*j,'wood',0,k+j)
+                form('rail',u+.7,-.59,.58,1.32,.056,.04,'wood',3*j,k+j)
+                form('seal',u+.61,-.63,.35,.19,.04,.25,'paper',23*j,k+j)
+        else:
+            for j in range(4):
+                u=-2.98+j*1.87
+                form('ridge_rock',u,-.91,.02,1.32,2.15,1.20+h*(.81+math.sin(k+j*1.86)*.45),'east',29*math.sin(j),k*11+j)
+                if j%2:form('crystal',u-.3,-.30,.15,.54,.43,.68+j*.22,'glow',28*k,k+j)
     elif style=='strata':
         for j in range(2+k%2):
             width=8.31/(2+k%2)
@@ -1052,6 +1081,6 @@ ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=('
 if round2:
     atlas=root/'src'/'client'/'arena-atlases'/f'{kit}.ts'
     with atlas.open('a',encoding='utf-8',newline='\n') as f:
-        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift') if n in round2}
+        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift','splitWall','lightTints') if n in round2}
         f.write('\nimport type { Round2Art } from "../arena-atlas.ts";\n\nexport const ARENA_ROUND2: Round2Art = '+json.dumps(client,separators=(',',':'))+';\n')
 print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)
