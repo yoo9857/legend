@@ -253,6 +253,127 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
       ]
     ]
   },
+  "3": {
+    "kit": "snow3",
+    "environment": "outdoor",
+    "darkness": 0.12,
+    "playerRadius": 2.7,
+    "ambient": "78,101,132",
+    "playerColor": "191,213,234",
+    "fireColor": "223,162,103",
+    "fireRadius": 2.55,
+    "density": 0.68,
+    "obstacles": [
+      "snow_pine",
+      "wind_pines",
+      "cornice_shoulder",
+      "bare_timber"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        36,
+        0.5,
+        [
+          [
+            "cornice_pass",
+            0,
+            0
+          ]
+        ],
+        1.45,
+        [
+          "exposed_scree",
+          "spindrift"
+        ]
+      ],
+      [
+        "reserve",
+        12,
+        45,
+        [
+          [
+            "wind_pines",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "needle_litter",
+          "spindrift"
+        ]
+      ],
+      [
+        "reserve",
+        18,
+        12,
+        [
+          [
+            "cornice_shoulder",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "slate_thaw",
+          "exposed_scree"
+        ]
+      ],
+      [
+        "reserve",
+        43,
+        15,
+        [
+          [
+            "marked_cairn",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "exposed_scree",
+          "spindrift"
+        ]
+      ],
+      [
+        "reserve",
+        50,
+        37,
+        [
+          [
+            "hanging_ice",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "slate_thaw",
+          "spindrift"
+        ]
+      ],
+      [
+        "reserve",
+        53,
+        49,
+        [
+          [
+            "snow_pine",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "spindrift",
+          "needle_litter"
+        ]
+      ]
+    ]
+  },
   "7": {
     "kit": "cave7",
     "environment": "underground",

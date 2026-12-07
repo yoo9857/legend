@@ -171,13 +171,21 @@ def theme_ground(x,y):
         river=np.array(theme.get('water',[38,68,68]))+26*rip[...,None]+grain[...,None]*.27
         color=color*(1-rim[...,None])
         color=color*(1-water[...,None])+river*water[...,None]
+    ice_cracks=None
     for px,py,rx,ry in pools:
+        if np.min(abs(x-px))>rx*1.6 or np.min(abs(y-py))>ry*1.6: continue
         d=np.hypot((x-px)/rx,(y-py)/ry)+.16*broad+.055*mid
         wet=clip((1.25-d)*3.8)
         color-=wet[...,None]*np.array((22,20,11))
         water=clip((1-d)*16)
         glint=11*np.exp(-(((y-py)/ry+.29)/.24)**2)*(1+mid*.64)
         tint=np.array(theme.get('water',[27,39,53]))
+        if mode=='snow':
+            if ice_cracks is None:
+                line,_=bed(fractures,x+.11*mid,y+.14*broad)
+                ice_cracks=clip(1-line/.027)
+            shore=np.exp(-((d-.92)/.041)**2)
+            glint+=13*shore+17*ice_cracks-8*d
         color=color*(1-water[...,None])+(tint+(glint+4*chips)[...,None])*water[...,None]
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
@@ -221,7 +229,7 @@ for _,x,y,offset in sorted(scree):
 for i in range(35000):
     x,y=rand.uniform(0,size),rand.uniform(0,size)
     edge=min(x,y,size-x,size-y)
-    if edge>rand.uniform(1,5) and rand.random()>.07: continue
+    if edge>rand.uniform(1,5) and rand.random()>(.025 if theme and theme['mode']=='snow' else .07): continue
     if any(((x-px)/rx)**2+((y-py)/ry)**2<1.3 for px,py,rx,ry in pools): continue
     u,v=project(x,y)
     r=rand.uniform(.7,3.2)

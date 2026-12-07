@@ -464,7 +464,7 @@ def old_tree(pos,dims,pine,mat,wood,snow=None):
     x,y,z=pos
     w,d,h=dims
     ax=.12*w
-    angular_wood('Weathered trunk',(x,y,z-.06),(x+ax,y,z+h),max(.08,w*.11),wood)
+    angular_wood('Weathered trunk',(x,y,z-.06),(x+ax,y,z+h*(.86 if pine else 1)),max(.08,w*.11),wood)
     for j in range(5):
         a=j*2.4
         angular_wood('Exposed root',(x+math.cos(a)*w*.45,y+math.sin(a)*d*.45,z-.015),(x,y,z+h*.14),w*.065,wood)
@@ -488,6 +488,10 @@ def old_tree(pos,dims,pine,mat,wood,snow=None):
                 shale('Snow on bough',((x+e[0])*.5,(y+e[1])*.5,e[2]+h*.095),(w*r*.27,d*r*.22,h*.054),j,2,snow)
         else:
             shale('Broadleaf crown',branch,(w*.23,d*.21,h*.13),j,2,mat)
+    if pine and mat is not None:
+        column(mat,z,[(h*.78,w*.126,d*.106,0,0),(h*.88,w*.087,d*.072,.045,0),(h*.96,w*.037,d*.043,.074,-.018),(h*1.024,.011,.013,.088,-.015)],'Tapered whorl',(x+ax*.71,y),9)
+        if snow is not None:
+            shale('Rime gathered under leader',(x+ax*.65,y-.025,z+.863*h),(w*.091,d*.085,h*.041),3,2,snow)
 
 def kit_shape(record,materials,seed):
     shape,x,y,z,w,d,h,yaw,name=record
