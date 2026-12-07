@@ -287,8 +287,32 @@ const perStage = stageNums.map((n) => {
   return [`${n}편`, st.place, types.map((t) => `${mName(t)} ${hpOf(t)}~${hpOf(t, 1 + RULES.time_hp_ramp)}`).join(', '), types.map((t) => `${mName(t)} ${round(MONSTERS[t].atk * st.atk)}`).join(', '), st.bosses.map((b) => `${mName(b)} ${hpOf(b)}`).join(', ') || '없음'];
 });
 
+const arenaArt = keyed(parseCsv('아레나미술'), '편', (r) => {
+  const stage = num(r, '편');
+  const kit = str(r, '키트');
+  if (!Number.isInteger(stage) || stage < 1 || stage > 10) fail(r, '편', '사가 범위를 벗어났다');
+  if (!/^[a-z][a-z0-9_]*$/.test(kit)) fail(r, '키트', '잘못된 키트 식별자');
+  const rgb = (col: string) => {
+    const raw = str(r, col);
+    if (raw.split(',').length !== 3 || raw.split(',').some(n => !/^\\d+$/.test(n) || Number(n) > 255)) fail(r, col, 'RGB 0~255 세 값을 넣는다');
+    return raw;
+  };
+  let clusters: unknown[] = [];
+  try {
+    const v = JSON.parse(str(r, '군락'));
+    if (!Array.isArray(v) || v.some(x => !Array.isArray(x) || x.length !== 6 || !['spawn', 'reserve', 'fixed'].includes(x[0]) || ![x[1], x[2], x[4]].every(Number.isFinite) || !Array.isArray(x[3]) || x[3].some((q: unknown) => !Array.isArray(q) || q.length !== 3 || typeof q[0] !== 'string' || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) || !Array.isArray(x[5]) || x[5].some((q: unknown) => typeof q !== 'string'))) throw new Error();
+    clusters = v;
+  } catch {
+    fail(r, '군락', '군락 배열이 잘못됐다');
+  }
+  const darkness = num(r, '암도'), density = num(r, '밀도'), playerRadius = num(r, '플레이어조명반경'), fireRadius = num(r, '광원반경');
+  if (darkness < 0 || darkness > 1 || density < 0 || density > 1 || playerRadius < 0 || fireRadius < 0) fail(r, '암도', '암도와 반경, 밀도가 범위를 벗어났다');
+  return { kit, environment: oneOf(r, '환경', ['outdoor', 'underground']), darkness, playerRadius, ambient: rgb('주변색'), playerColor: rgb('플레이어조명색'), fireColor: rgb('광원색'), fireRadius, density, obstacles: list(r, '장애물변형'), clusters };
+});
+
 const outputs: Record<string, string> = {
   'src/data/generated.ts': code,
+  'src/client/arena-art-data.ts': "import type { ArenaSettings } from './arena-art.ts';\n\nexport const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = " + JSON.stringify(arenaArt, null, 2) + ';\n',
   '세계관/제작/표/요괴 체계.md': note('요괴 체계', `
 ## 체계
 갈래는 셋이다. ${GROUPS.map(link).join(', ')}. 등급도 셋이다. 잡졸은 떼로 몰려오고, 큰 요괴는 판 중간에 정예로 나오며, 우두머리는 기술을 쓴다.

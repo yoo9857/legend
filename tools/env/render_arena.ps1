@@ -1,3 +1,4 @@
+param([int]$Chapter = 7)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..\..')
 $blender = $env:LEGEND_BLENDER
@@ -13,14 +14,15 @@ if (-not $blender -or -not (Test-Path -LiteralPath $blender -PathType Leaf)) {
 }
 Write-Output "Blender: $blender"
 $env:PYTHONDONTWRITEBYTECODE = '1'
-$spec = node --input-type=module -e "import { ARENA_SIZE, buildArenaMap } from './src/sim/map.ts'; import { ISO_W, ISO_H } from './src/client/sprites.ts'; console.log(JSON.stringify({tiles:Array.from(buildArenaMap(0).tiles),size:ARENA_SIZE,width:ISO_W,height:ISO_H}));"
+$env:LEGEND_ARENA_CHAPTER = "$Chapter"
+$spec = node --input-type=module -e "import { ARENA_SIZE, buildArenaMap } from './src/sim/map.ts'; import { ISO_W, ISO_H } from './src/client/sprites.ts'; import { ARENA_ART_SETTINGS } from './src/client/arena-art-data.ts'; const stage=Number(process.env.LEGEND_ARENA_CHAPTER); const art=ARENA_ART_SETTINGS[stage]; if (!art) throw Error('Missing arena settings for '+stage); console.log(JSON.stringify({art,stage,tiles:Array.from(buildArenaMap(0).tiles),size:ARENA_SIZE,width:ISO_W,height:ISO_H}));"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
-$layout = Join-Path ([IO.Path]::GetTempPath()) ('legend-cave7-' + [guid]::NewGuid() + '.json')
+$layout = Join-Path ([IO.Path]::GetTempPath()) ('legend-arena-' + [guid]::NewGuid() + '.json')
 [IO.File]::WriteAllText($layout, $spec)
 try {
-    & $blender -b -t 8 --factory-startup --python-exit-code 1 --python (Join-Path $PSScriptRoot 'render_cave7.py') -- $layout
+    & $blender -b -t 8 --factory-startup --python-exit-code 1 --python (Join-Path $PSScriptRoot 'render_arena.py') -- $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    & python (Join-Path $PSScriptRoot 'bake_cave7.py') $layout
+    & python (Join-Path $PSScriptRoot 'bake_arena.py') $layout
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 } finally {
     Remove-Item -LiteralPath $layout -ErrorAction SilentlyContinue

@@ -8,7 +8,7 @@ import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
 import type { Conn } from '../net/transport.ts';
 import { isWall, zoneAt } from '../sim/map.ts';
-import { caveLight, caveSprites, drawCaveGround, hasCave } from './cave7.ts';
+import { arenaAir, arenaArt, arenaLight, arenaSprites, drawArenaGround } from './arena-art.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
 import { beginBladeSwing } from './blade-motion.ts';
@@ -466,11 +466,11 @@ function frame(now: number): void {
   if (!c || !f || !c.map) return;
   const snap = f.snap;
   const map = c.map;
-  const cave = hasCave(map, snap.floor);
+  const arena = arenaArt(map, snap.floor);
   if (map !== drawnMap) {
     drawnMap = map;
-    floor = map.props || cave ? undefined : buildIsoFloor(map);
-    walls = map.props || cave ? [] : edgeWalls(map);
+    floor = map.props || arena ? undefined : buildIsoFloor(map);
+    walls = map.props || arena ? [] : edgeWalls(map);
     if (map.name) banner = { text: map.name, born: now };
     faceDir.clear();
     miniCanvas = buildMiniCanvas(map);
@@ -497,12 +497,16 @@ function frame(now: number): void {
 
   if (floor) ctx.drawImage(floor.canvas, sx(0, 0) - floor.ox, sy(0, 0) - floor.oy);
   if (map.props) drawEnvGround(ctx, sx(0, 0), sy(0, 0), W, H);
-  if (cave) {
-    drawCaveGround(ctx, sx, sy, W, H, map);
-    caveLight(ctx, map, sx, sy, W, H, snap.players.filter(p => p.alive).map(at), now);
+  if (arena) {
+    if (arena.atlas.ARENA_BACKGROUND) {
+      ctx.fillStyle = arena.atlas.ARENA_BACKGROUND;
+      ctx.fillRect(0,0,W,H);
+    }
+    drawArenaGround(ctx, sx, sy, W, H, map, arena);
+    arenaLight(ctx, map, arena, sx, sy, W, H, snap.players.filter(p => p.alive).map(at), now);
   }
-  const eye = me ? { x: cave ? sx(cam.x, cam.y) : W / 2, y: cave ? sy(cam.x, cam.y) : H / 2, depth: cam.x + cam.y } : undefined;
-  const env = cave ? caveSprites(ctx, map, sx, sy, W, H, eye, now) : map.props ? envSprites(ctx, map, sx, sy, W, H, eye) : undefined;
+  const eye = me ? { x: arena ? sx(cam.x, cam.y) : W / 2, y: arena ? sy(cam.x, cam.y) : H / 2, depth: cam.x + cam.y } : undefined;
+  const env = arena ? arenaSprites(ctx, map, arena, sx, sy, W, H, eye, now) : map.props ? envSprites(ctx, map, sx, sy, W, H, eye) : undefined;
   if (env) for (const u of env.under) u.draw();
 
 
@@ -665,6 +669,7 @@ function frame(now: number): void {
   vfx.drawGround(view, now);
   sprites.sort((s1, s2) => s1.depth - s2.depth);
   for (const s of sprites) s.draw();
+  if (arena?.atlas.ARENA_AIR) arenaAir(ctx,arena,W,H,now);
 
   for (let i = effects.length - 1; i >= 0; i--) {
     const e = effects[i];
@@ -696,7 +701,7 @@ function frame(now: number): void {
   lastFrame = now;
   if (snap.tick % 200 === 0) vfx.forget(new Set(snap.projectiles.map((pr) => pr.id)));
 
-  if (!cave) {
+  if (!arena) {
     const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
     grad.addColorStop(1, 'rgba(0,0,0,0.88)');

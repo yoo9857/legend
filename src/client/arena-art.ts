@@ -1,0 +1,250 @@
+import { STAGE_FLOOR } from '../data/saga.ts';
+import type { GameMap, MapProp } from '../sim/map.ts';
+import { ARENA_ATLASES, type ArenaAtlas } from './arena-atlas.ts';
+import { ARENA_ART_SETTINGS } from './arena-art-data.ts';
+import { drawEnvGround, envSprites, type EnvLighting } from './env.ts';
+import { ISO_H, ISO_W, TILE } from './sprites.ts';
+
+type Point = { x: number; y: number };
+type Screen = (x: number, y: number) => number;
+type Cluster = ['spawn' | 'reserve' | 'fixed', number, number, [string, number, number][], number, string[]];
+export type ArenaSettings = {
+  kit: string;
+  environment: string;
+  darkness: number;
+  playerRadius: number;
+  ambient: string;
+  playerColor: string;
+  fireColor: string;
+  fireRadius: number;
+  density: number;
+  obstacles: string[];
+  clusters: Cluster[];
+};
+type Arena = { settings: ArenaSettings; atlas: ArenaAtlas; root: string };
+type Layout = { props: MapProp[]; fires: MapProp[]; obstacles: Point[] };
+
+const arenaByStage = new Map<number, Arena>();
+export function arenaArt(map: GameMap, floor: number): Arena | undefined {
+  if (!map.arena) return;
+  const stage = floor - STAGE_FLOOR;
+  const cached = arenaByStage.get(stage);
+  if (cached) return cached;
+  const settings = ARENA_ART_SETTINGS[stage];
+  if (!settings || !ARENA_ATLASES[settings.kit]) return;
+  const arena = {settings, atlas: ARENA_ATLASES[settings.kit], root: '/assets/env/' + settings.kit + '_'};
+  arenaByStage.set(stage,arena);
+  return arena;
+}
+
+const arenaCache = new WeakMap<GameMap, Layout>();
+const variation = (x: number, y: number) => (Math.imul(x + 131, 0x9e3779b1) ^ Math.imul(y + 67, 0x85ebca6b)) >>> 0;
+
+function arenaLayout(map: GameMap, arena: Arena): Layout {
+  const cached = arenaCache.get(map);
+  if (cached) return cached;
+  const { ARENA_SPRITES, CLIFF_SPAN, CLIFF_VARIANTS } = arena.atlas;
+  const props: MapProp[] = [];
+  const fires: MapProp[] = [];
+  const obstacles: Point[] = [];
+  const add = (key: string, x: number, y: number) => {
+    if (ARENA_SPRITES[key]?.[4] && map.tiles[Math.floor(y) * map.w + Math.floor(x)] !== 0) return;
+    const prop = { key, x, y };
+    props.push(prop);
+    if (key === 'brazier') fires.push(prop);
+  };
+  for (const axis of ['x', 'y']) {
+    const alongX = axis === 'x';
+    const length = alongX ? map.w : map.h;
+    for (const near of [false, true]) {
+      const edge = near ? (alongX ? map.h : map.w) - .5 : .5;
+      let last = -1;
+      for (let i = 0; i < length; i += CLIFF_SPAN) {
+        const mid = i + CLIFF_SPAN / 2;
+        const hash = variation(mid + (alongX ? 0 : 91), edge * 2);
+        let k = (hash >>> 10) % CLIFF_VARIANTS;
+        if (k === last) k = (k + 1 + hash % (CLIFF_VARIANTS - 1)) % CLIFF_VARIANTS;
+        last = k;
+        add('wall_' + (near ? 'low_' : '') + axis + k, alongX ? mid : edge, alongX ? edge : mid);
+      }
+    }
+  }
+  for (const x of [.5, map.w - .5]) for (const y of [.5, map.h - .5]) {
+    add('wall_corner_' + (x + y === 1 ? 'inner' : 'outer'), x, y);
+  }
+  for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+    if (map.tiles[y * map.w + x] === 0) obstacles.push({ x: x + .5, y: y + .5 });
+  }
+  const taken = new Set<Point>();
+  const reserve = (x: number, y: number) => {
+    const available = obstacles.filter(p => !taken.has(p));
+    const p = available.sort((a,b) => Math.hypot(a.x-x,a.y-y) - Math.hypot(b.x-x,b.y-y))[0];
+    if (p) taken.add(p);
+    return p;
+  };
+  const scatter = (p: Point, keys: string[], radius: number) => {
+    keys.forEach((key, i) => {
+      const a = i * 2.4 + .7;
+      const x = p.x + Math.cos(a) * radius;
+      const y = p.y + Math.sin(a) * radius;
+      if (map.tiles[Math.floor(y) * map.w + Math.floor(x)] === 1) add(key, x, y);
+    });
+  };
+  const lay = (cluster: Cluster) => {
+    const [mode,x,y,parts,radius,flat] = cluster;
+    const p = mode === 'fixed'
+      ? { x:x < 0 ? map.w+x : x, y:y < 0 ? map.h+y : y }
+      : reserve(mode === 'spawn' ? map.spawn.x+x : x,mode === 'spawn' ? map.spawn.y+y : y);
+    if (!p) return;
+    for (const [key,dx,dy] of parts) add(key,p.x+dx,p.y+dy);
+    if (flat.length) scatter(p,flat,radius);
+  };
+  for (const cluster of arena.settings.clusters) if (cluster[0] !== 'fixed') lay(cluster);
+  const filler = arena.settings.obstacles;
+  for (const p of obstacles) {
+    if (taken.has(p) || !filler.length) continue;
+    const k = variation(p.x*2,p.y*2) >>> 12;
+    const form = k % 100 < arena.settings.density*100 ? k % filler.length : filler.length - 1;
+    add(filler[form],p.x,p.y);
+  }
+  for (const cluster of arena.settings.clusters) if (cluster[0] === 'fixed') lay(cluster);
+  const layout = { props, fires, obstacles };
+  arenaCache.set(map,layout);
+  return layout;
+}
+
+const contacts = new Map<string, HTMLImageElement>();
+let castShadow: HTMLCanvasElement | undefined;
+
+function outdoorShadows(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w: number, h: number, layout: Layout, arena: Arena): void {
+  if (!castShadow) {
+    castShadow = document.createElement('canvas');
+    castShadow.width = 140;
+    castShadow.height = 54;
+    const paint = castShadow.getContext('2d');
+    if (!paint) return;
+    paint.scale(2.6,1);
+    const g = paint.createRadialGradient(19,27,2,26,27,26);
+    g.addColorStop(0,'rgba(26,25,19,.36)');
+    g.addColorStop(.58,'rgba(26,25,19,.19)');
+    g.addColorStop(1,'rgba(26,25,19,0)');
+    paint.fillStyle=g;
+    paint.fillRect(0,0,54,54);
+  }
+  for (const p of layout.props) {
+    const meta = arena.atlas.ARENA_SPRITES[p.key];
+    if (!meta?.[4] || p.key.startsWith('wall_')) continue;
+    const x = sx(p.x,p.y), y = sy(p.x,p.y);
+    const span = Math.min(156,Math.max(42,meta[3]*1.38));
+    if (x > -span && x < w+span && y > -30 && y < h+30) ctx.drawImage(castShadow,x-span*.22,y-12,span,30);
+  }
+}
+export function drawArenaGround(ctx: CanvasRenderingContext2D, sx: Screen, sy: Screen, w: number, h: number, map: GameMap, arena: Arena): void {
+  drawEnvGround(ctx, sx(0,0), sy(0,0), w,h,arena.root,arena.atlas.ARENA_GROUND);
+  let contact = contacts.get(arena.root);
+  if (!contact) {
+    contact = new Image();
+    contact.src = arena.root + 'contact.png';
+    contacts.set(arena.root,contact);
+  }
+  if (!contact.naturalWidth) return;
+  const layout = arenaLayout(map,arena);
+  if (arena.settings.environment === 'outdoor') outdoorShadows(ctx,sx,sy,w,h,layout,arena);
+  for (const p of layout.obstacles) {
+    const x = sx(p.x,p.y), y = sy(p.x,p.y);
+    if (x > -ISO_W && x < w+ISO_W && y > -ISO_H && y < h+ISO_H) ctx.drawImage(contact,x-ISO_W,y-ISO_H);
+  }
+}
+
+export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, me: { x: number; y: number; depth: number } | undefined, now: number) {
+  const layout = arenaLayout(map,arena);
+  for (const fire of layout.fires) {
+    const frame = (Math.floor(now / 100) + variation(fire.x * 2,fire.y * 2)) % 8;
+    const animated = 'brazier' + (frame || '');
+    fire.key = arena.atlas.ARENA_SPRITES[animated] ? animated : 'brazier';
+  }
+  return envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting);
+}
+
+let lighting: EnvLighting | undefined;
+let lastLight = '';
+let lastMap: GameMap | undefined;
+let shade: HTMLCanvasElement | undefined;
+let maskContext: CanvasRenderingContext2D | undefined;
+function shine(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, inner: string, outer: string, offset = 0): void {
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(1,.70);
+  const gradient = ctx.createRadialGradient(0,0,radius*offset,0,0,radius);
+  gradient.addColorStop(0,inner);
+  gradient.addColorStop(1,outer);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(-radius,-radius,radius*2,radius*2);
+  ctx.restore();
+}
+
+export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, players: Point[], now: number): void {
+  if (!shade) {
+    shade = document.createElement('canvas');
+    maskContext = shade.getContext('2d') ?? undefined;
+    lighting = { canvas: shade, revision: 0 };
+  }
+  const mask = maskContext;
+  if (!mask || !lighting) return;
+  const key = [Math.floor(now / 65), w, h, sx(0,0) >> 3, sy(0,0) >> 3, ...players.flatMap(p => [sx(p.x,p.y) >> 4, sy(p.x,p.y) >> 4])].join(',');
+  if (lastMap === map && key === lastLight) {
+    ctx.drawImage(shade,0,0,w,h);
+    return;
+  }
+  lastMap = map;
+  lastLight = key;
+  lighting.revision++;
+  if (shade.width !== Math.ceil(w/4) || shade.height !== Math.ceil(h/4)) {
+    shade.width = Math.ceil(w/4);
+    shade.height = Math.ceil(h/4);
+  }
+  mask.setTransform(shade.width/w,0,0,shade.height/h,0,0);
+  mask.clearRect(0,0,w,h);
+  mask.fillStyle = 'rgba(' + arena.settings.ambient + ',' + arena.settings.darkness + ')';
+  mask.fillRect(0,0,w,h);
+  const lightRadius = ISO_W * arena.settings.playerRadius;
+  for (const p of lightRadius > 0 ? players : []) {
+    const x = sx(p.x,p.y), y = sy(p.x,p.y)-TILE*.36;
+    mask.globalCompositeOperation = 'destination-out';
+    shine(mask,x,y,lightRadius,'rgba(0,0,0,.97)','transparent',.18);
+    mask.globalCompositeOperation = 'source-over';
+    shine(mask,x,y,lightRadius,'rgba(' + arena.settings.playerColor + ',.09)','transparent');
+  }
+  for (const f of arenaLayout(map,arena).fires) {
+    const x = sx(f.x,f.y), y = sy(f.x,f.y)-TILE;
+    const phase = variation(f.x*2,f.y*2) % 71;
+    const flicker = .94+.05*Math.sin(now/77+phase)+.035*Math.sin(now/41-phase);
+    const r = ISO_W*arena.settings.fireRadius*flicker;
+    if (r <= 0 || x < -r || x > w+r || y < -r || y > h+r) continue;
+    mask.globalCompositeOperation = 'destination-out';
+    shine(mask,x,y,r,'rgba(0,0,0,.99)','transparent',.12);
+    mask.globalCompositeOperation = 'source-over';
+    shine(mask,x,y,r,'rgba(' + arena.settings.fireColor + ','+(.32*flicker)+')','transparent');
+  }
+  ctx.drawImage(shade,0,0,w,h);
+}
+
+export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number, h: number, now: number): void {
+  const air = arena.atlas.ARENA_AIR;
+  if (air === 'snow') {
+    ctx.fillStyle = 'rgba(221,235,244,.45)';
+    for (let i = 0; i < 45; i++) {
+      const v = variation(i,17);
+      const x = ((v % w) + now*(.011+(v%7)*.004)) % w;
+      const y = (((v >>> 12) % h) + now*(.025+(v%5)*.007)) % h;
+      ctx.fillRect(x,y,1+(v%5)*.37,1+(v%3)*.27);
+    }
+  } else if (air === 'mist') {
+    const mist = ctx.createLinearGradient(0,0,0,h);
+    mist.addColorStop(0,'rgba(196,213,205,.105)');
+    mist.addColorStop(.36,'rgba(196,213,205,.034)');
+    mist.addColorStop(1,'rgba(196,213,205,0)');
+    ctx.fillStyle=mist;
+    ctx.fillRect(0,0,w,h);
+  }
+}

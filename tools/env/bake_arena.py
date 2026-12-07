@@ -1,3 +1,4 @@
+import csv
 import json
 import math
 import random
@@ -12,10 +13,16 @@ from scipy.spatial import cKDTree
 
 root = Path(__file__).resolve().parents[2]
 out = root / 'public/assets/env'
-atlas = root / 'src/client/cave7-assets.ts'
 spec = json.loads(Path(sys.argv[1]).read_text())
+kit = spec['art']['kit']
+kit_path = root / 'data' / f'arena-kit-{kit}.csv'
+theme = None
+if kit_path.is_file():
+    with kit_path.open(encoding='utf-8-sig',newline='') as kit_file:
+        theme=next(json.loads(row['spec']) for row in csv.DictReader(kit_file) if row['kind']=='ground')
+atlas = root / 'src/client/arena-atlases' / f'{kit}.ts'
 source = atlas.read_text(encoding='utf8')
-ground = json.loads(re.search(r'CAVE_GROUND = (.*);', source)[1])
+ground = json.loads(re.search(r'ARENA_GROUND = (.*);', source)[1])
 meta = json.loads(re.search(r'number\]> = (.*);', source)[1])
 size, width, height = (spec[k] for k in ('size','width','height'))
 rng = np.random.default_rng(71048)
@@ -43,8 +50,8 @@ def bed(tree,x,y):
     gap=(dist[:,1]-dist[:,0]).reshape(x.shape)
     return gap,tree[1][idx[:,0]].reshape(x.shape)
 
-pools=[(33,34,3.4,1.55),(35.8,34.6,1.7,.92),(31.2,35.7,.9,.41),(9,26,4.3,2.6),(12,28,2.1,.91),(49,55,4.1,1.7),(51,54,1.6,.87),(27,4,3.5,1.2)]
-def bake_ground(x,y):
+pools=theme.get('pools',[]) if theme else [(33,34,3.4,1.55),(35.8,34.6,1.7,.92),(31.2,35.7,.9,.41),(9,26,4.3,2.6),(12,28,2.1,.91),(49,55,4.1,1.7),(51,54,1.6,.87),(27,4,3.5,1.2)]
+def tiger_ground(x,y):
     broad=noise(x,y,.42)
     mid=noise(x+9,y,2.1)
     fine=noise(x,y,10)
@@ -85,6 +92,99 @@ def bake_ground(x,y):
         color[outside]=np.stack([7+mass*.83,6+mass*.91,10+mass],axis=-1)[outside]
     return np.uint8(np.clip(color*np.where(outside,1,.59+.41*clip(ao/1.85))[...,None],0,255))
 
+def path_distance(x,y,path):
+    ax,ay,bx,by,cx,cy,w=path
+    distance=np.full_like(x,1000.)
+    prev=(ax,ay)
+    for t in np.linspace(.08,1,13):
+        qx=(1-t)**2*ax+2*(1-t)*t*bx+t*t*cx
+        qy=(1-t)**2*ay+2*(1-t)*t*by+t*t*cy
+        dx,dy=qx-prev[0],qy-prev[1]
+        f=clip(((x-prev[0])*dx+(y-prev[1])*dy)/(dx*dx+dy*dy+.0001))
+        distance=np.minimum(distance,np.hypot(x-prev[0]-f*dx,y-prev[1]-f*dy)/w)
+        prev=qx,qy
+    return distance
+
+def theme_ground(x,y):
+    base=np.array(theme['base'])
+    shade=np.array(theme['shadow'])
+    detail=np.array(theme['detail'])
+    outside=np.array(theme['outside'])
+    mode=theme['mode']
+    broad=noise(x,y,.39)
+    mid=noise(x+9,y,2.0)
+    chips=noise(x,y,11)
+    grit=noise(x,y,30)
+    ao=map_coordinates(distance,[y-.5,x-.5],order=1,mode='nearest',prefilter=False)
+    damp=clip((broad+.29)*.63+.14*mid)
+    color=shade+ (base-shade)*clip(.64+broad*.32+mid*.09)[...,None]
+    grain=(7*mid+5*chips+4*grit)
+    color+=grain[...,None]
+    path=np.zeros_like(x)
+    for route in theme.get('paths',[]):
+        d=path_distance(x,y,route)+.20*mid+.14*chips
+        path=np.maximum(path,clip((1.03-d)*1.85))
+    if mode in ('gravel','cave','flagstone','moss'):
+        line,tone=bed(slabs,x+.26*mid,y+.46*broad)
+        sub,_=bed(fractures,x+.30*mid,y+.21*broad)
+        broken=clip(1-line/.085)
+        height=16*tone-26*broken+14*np.exp(-((line-.096)/.075)**2)-16*clip(1-sub/.052)*clip(.27+1.61*broad)
+        color+=height[...,None]*(.65+.35*path[...,None])
+    if mode=='dirt':
+        lawn=clip(.58+.78*broad+.39*mid-1.37*path)
+        color=color*(1-lawn[...,None]*.64)+ detail*lawn[...,None]*.64
+        worn=clip(.45+.75*mid+.38*chips)*path
+        color+=worn[...,None]*np.array((22,13,5))
+        matting=noise(x+y*.22,y,8)*chips*8*(1-path)
+        color+=matting[...,None]
+        breeze=noise(x*.54+y*.25,y*1.14,4.4)
+        pits,_=bed(fractures,x+.28*chips,y+.19*mid)
+        rill=clip(1-pits/.037)*path*clip(.16+.65*mid)
+        relief=16*(noise(x+.15,y-.15,.6)-noise(x-.11,y+.11,.6))
+        color+=(relief+5*breeze-rill*13)[...,None]
+    elif mode=='snow':
+        wind=noise(x*.28+y*.14,y*2.6,2.8)*6
+        scoured=clip((.25-broad+.22*mid)*.69)
+        color=color*(1-path[...,None]*.45)+detail*path[...,None]*.45
+        color-=((14*scoured-wind)+17*path*clip(.35+mid))[...,None]
+    elif mode=='moss':
+        lush=clip(.5+1.02*broad+.46*mid-.57*path)
+        color=color*(1-lush[...,None]*.72)+detail*lush[...,None]*.72
+    else:
+        dry=clip(path*.83+.13+mid*.21)
+        color=color*(1-dry[...,None]*.48)+detail*dry[...,None]*.48
+    split=theme.get('split')
+    if split:
+        t=clip((x-size/2+broad*.9)/8+.5)
+        color+=np.array(split[0])*(1-t[...,None])+np.array(split[1])*t[...,None]
+    if theme.get('stream'):
+        d=path_distance(x,y,theme['stream'])+.09*broad
+        water=clip((1-d)*19)
+        rim=clip((1.28-d)*5)*.51
+        rip=.016*grain+clip(.12+np.cos((x+y*.37)*11+7*d))*.19
+        river=np.array(theme.get('water',[38,68,68]))+26*rip[...,None]+grain[...,None]*.27
+        color=color*(1-rim[...,None])
+        color=color*(1-water[...,None])+river*water[...,None]
+    for px,py,rx,ry in pools:
+        d=np.hypot((x-px)/rx,(y-py)/ry)+.16*broad+.055*mid
+        wet=clip((1.25-d)*3.8)
+        color-=wet[...,None]*np.array((22,20,11))
+        water=clip((1-d)*16)
+        glint=11*np.exp(-(((y-py)/ry+.29)/.24)**2)*(1+mid*.64)
+        tint=np.array(theme.get('water',[27,39,53]))
+        color=color*(1-water[...,None])+(tint+(glint+4*chips)[...,None])*water[...,None]
+    edge=np.minimum.reduce([x,y,size-x,size-y])
+    exterior=edge<0
+    color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
+    if exterior.any():
+        extent=clip((edge+4.1)/3.9)
+        distant=outside+(color-outside)*extent[...,None]**.88
+        distant+= ((chips+mid)*5*extent)[...,None]
+        color[exterior]=distant[exterior]
+    return np.uint8(np.clip(color,0,255))
+
+bake_ground=theme_ground if theme else tiger_ground
+
 keys=[tuple(map(int,k.split('_'))) for k in ground['chunks']]
 minx,miny=np.min(keys,axis=0)*chunk
 maxx,maxy=(np.max(keys,axis=0)+1)*chunk
@@ -95,7 +195,7 @@ for cx,cy in keys:
 draw=ImageDraw.Draw(canvas,'RGBA')
 def project(x,y):
     return (ox-minx+(x-y)*width/2,oy-miny+(x+y)*height/2)
-talus=Image.open(out/'cave7_wall_corner_outer.png').convert('RGBA')
+talus=Image.open(out/f'{kit}_wall_corner_outer.png').convert('RGBA')
 scree=[]
 for side in range(4):
     for i in range(int(size*3.8)):
@@ -121,22 +221,48 @@ for i in range(35000):
     r=rand.uniform(.7,3.2)
     draw.polygon([(u-r,v),(u,v-r*.57),(u+r,v),(u+.3*r,v+r*.46)],fill=(28,27,26,135))
     draw.line([(u-r,v),(u,v-r*.57),(u+r*.45,v-r*.24)],fill=(178,168,144,125))
-for x,y in [(33,26),(36,31),(30,35),(27,4),(26,5),(53,53),(11,24),(40,41)]:
+for x,y in ([] if theme else [(33,26),(36,31),(30,35),(27,4),(26,5),(53,53),(11,24),(40,41)]):
     for j in range(4):
         dx=rand.uniform(-.06,.06)+j*.115
         length=rand.uniform(.72,1.6)
         pts=[project(x+dx+t*.32+t*t*.17,y+t*length) for t in np.linspace(0,1,18)]
         draw.line([(u+1,v+1) for u,v in pts],fill=(169,153,124,138),width=3)
         draw.line(pts,fill=(20,20,23,215),width=2)
-for x,y in [(34,28),(9,25),(50,54)]:
+for x,y in ([] if theme else [(34,28),(9,25),(50,54)]):
     for i in range(280):
         t=rand.random()
         u,v=project(x+.64*math.sin(t*2)+rand.gauss(0,.15),y+t*3.2+rand.gauss(0,.19))
         r=rand.uniform(1,7)*(1-.55*t)
         draw.ellipse((u-r,v-r*.43,u+r,v+r*.43),fill=(42,24,24,rand.randint(14,53)))
+if theme and (out/f'{kit}_barleypatch.png').is_file():
+    grass=Image.open(out/f'{kit}_barleypatch.png').convert('RGBA')
+    for i in range(530):
+        x,y=rand.uniform(.5,size-.5),rand.uniform(.5,size-.5)
+        mixing=math.sin(x*.64+math.sin(y*.49)*2.4)+.63*math.cos(y*.72)
+        if mixing < rand.uniform(-.82,1) or any(float(path_distance(np.array(x),np.array(y),route))<1.1 for route in theme.get('paths',[])): continue
+        u,v=project(x,y)
+        r=rand.uniform(.20,.63)
+        stamp=grass.resize((round(grass.width*r),round(grass.height*r)),Image.Resampling.LANCZOS)
+        alpha=stamp.getchannel('A').point(lambda a:round(a*.76))
+        canvas.paste(stamp.convert('RGB'),(round(u-stamp.width*.5),round(v-stamp.height*.74)),alpha)
+if theme and theme['mode'] in ('dirt','moss','snow'):
+    kind=theme['mode']
+    for i in range(13000):
+        x,y=rand.uniform(.5,size-.5),rand.uniform(.5,size-.5)
+        density=.48+.49*math.sin(x*.61+math.sin(y*.52)*3)+.24*math.cos(y*.62)
+        if rand.random()>density*.62 or any(math.hypot(x-cx,y-cy)<2.2 for cx,cy,*_ in pools): continue
+        if any(float(path_distance(np.array(x),np.array(y),route))<.8 for route in theme.get('paths',[])) and rand.random()<.92: continue
+        u,v=project(x,y)
+        r=rand.uniform(.7,2.1)
+        if kind=='snow':
+            draw.line((u,v,u+2.8*r,v-.55*r),fill=(171,192,210,rand.randint(5,42)),width=1)
+        else:
+            dye=tuple(theme['detail'])
+            draw.line((u,v,u+r*.72,v-r*1.6),fill=(*dye,rand.randint(42,139)),width=1)
+            draw.line((u,v,u-r*.59,v-r*.65),fill=(*dye,rand.randint(25,93)),width=1)
 for cx,cy in keys:
     u,v=cx*chunk-minx,cy*chunk-miny
-    canvas.crop((u,v,u+chunk,v+chunk)).save(out/f'cave7_ground_{cx}_{cy}.jpg',quality=94,subsampling=0)
+    canvas.crop((u,v,u+chunk,v+chunk)).save(out/f'{kit}_ground_{cx}_{cy}.jpg',quality=94,subsampling=0)
 
 u,v=np.meshgrid(np.linspace(-1,1,width*2),np.linspace(-1,1,height*2))
 falloff=np.hypot(u,v)
@@ -145,9 +271,9 @@ alpha=np.uint8(201*clip(1-falloff+.05*roughness)**1.4)
 contact=np.empty((height*2,width*2,4),dtype=np.uint8)
 contact[:,:,:3]=(4,7,9)
 contact[:,:,3]=alpha
-Image.fromarray(contact).save(out/'cave7_contact.png')
+Image.fromarray(contact).save(out/f'{kit}_contact.png')
 
-base=Image.open(out/'cave7_brazier.png').convert('RGBA')
+base=Image.open(Path(sys.argv[2]) if len(sys.argv)>2 else out/f'{kit}_brazier.png').convert('RGBA')
 w,h,ax,ay,layer=meta['brazier']
 scale=width/math.sqrt(2)*2
 rim=ay*2-scale*.866*1.20
@@ -183,6 +309,11 @@ for frame in range(8):
         py=v-12-52*t
         draw.ellipse((px,py,px+2,py+3),fill=(254,173,68,int(255*(1-t))))
     key='brazier'+(str(frame) if frame else '')
-    img.save(out/f'cave7_{key}.png')
+    img.save(out/f'{kit}_{key}.png')
     meta[key]=[w,h+top/2,ax,ay+top/2,layer]
-atlas.write_text(re.sub(r'(?<=number\]> = ).*?;',lambda m:json.dumps(meta,separators=(',',':'))+';',source,count=1),encoding='utf8')
+if theme and 'ARENA_BACKGROUND' not in source:
+    source+='\nexport const ARENA_BACKGROUND = '+json.dumps('rgb('+','.join(map(str,theme['outside']))+')')+';\n'
+if theme and 'ARENA_AIR' not in source:
+    air=theme.get('air',{'snow':'snow','moss':'mist'}.get(theme['mode'],'still'))
+    source+='\nexport const ARENA_AIR = '+json.dumps(air)+';\n'
+atlas.write_text(re.sub(r'(?<=number\]> = ).*?;',lambda m:json.dumps(meta,separators=(',',':'))+';',source,count=1),encoding='utf8',newline='\n')
