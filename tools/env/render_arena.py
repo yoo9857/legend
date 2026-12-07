@@ -434,6 +434,33 @@ def kit_palette(palette, edge):
             bs=m.node_tree.nodes.get('Principled BSDF')
             bs.inputs['Emission Color'].default_value=(*color,1)
             bs.inputs['Emission Strength'].default_value=.78
+        if edge=='vein' and name=='fault':
+            nodes,links=m.node_tree.nodes,m.node_tree.links
+            bs=nodes.get('Principled BSDF')
+            co=next(n for n in nodes if n.bl_idname=='ShaderNodeTexCoord')
+            uv=nodes.new('ShaderNodeVectorMath')
+            uv.operation='MULTIPLY'
+            uv.inputs[1].default_value=(1.7,.53,.38)
+            links.new(co.outputs['Object'],uv.inputs[0])
+            wobble=nodes.new('ShaderNodeTexNoise')
+            wobble.inputs['Scale'].default_value=1.1
+            wobble.inputs['Detail'].default_value=3
+            links.new(uv.outputs[0],wobble.inputs['Vector'])
+            seam=nodes.new('ShaderNodeMapRange')
+            seam.inputs['From Min'].default_value=.008
+            seam.inputs['From Max'].default_value=.038
+            seam.inputs['To Min'].default_value=1.9
+            seam.inputs['To Max'].default_value=0
+            distance=nodes.new('ShaderNodeMath')
+            distance.operation='SUBTRACT'
+            distance.inputs[1].default_value=.53
+            links.new(wobble.outputs['Fac'],distance.inputs[0])
+            absolute=nodes.new('ShaderNodeMath')
+            absolute.operation='ABSOLUTE'
+            links.new(distance.outputs[0],absolute.inputs[0])
+            links.new(absolute.outputs[0],seam.inputs[0])
+            bs.inputs['Emission Color'].default_value=(.028,.36,.86,1)
+            links.new(seam.outputs[0],bs.inputs['Emission Strength'])
         materials[name]=m
     return materials
 
@@ -711,14 +738,24 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
     elif style=='vein':
-        for j in range(5):
-            u=-3.55+j*1.73
-            hh=h*(.63+.38*math.sin(k*.71+j*1.28)**2)
-            form('ridge_rock',u,-.25,-.23,2.65,2.58,hh,'fault' if j%2 else 'rock',20*math.sin(j-.7*k),k*12+j)
-            first=[local(u-.99+t*1.93,.90+.14*math.sin(t*8+j),.55+t*hh*.49+.1*math.sin(t*20)) for t in (i/21 for i in range(22))]
-            strand('Bright mineral fault',first,.038,ms['glow'])
-            strand('Branching ore deposit',[first[9],local(u+.05,.95,hh*.31),local(u+.55,.86,hh*.29)],.021,ms['glow'])
-            if j%2:form('crystal',u,.24,-.11,.56,.50,hh*.28,'ore',25*j,k+j)
+        if k==0 and along:
+            form('ridge_rock',-2.81,-.57,-.25,1.73,1.45,4.28,'fault',-33,k)
+            form('ridge_rock',-.95,-.74,-.22,1.57,1.48,.69,'rock',27,k+21)
+            form('ridge_rock',.33,-.75,-.23,1.45,1.38,3.83,'fault',31,k+14)
+            form('ridge_rock',2.32,-.81,-.10,1.31,1.03,.45,'rock',-42,k+41)
+            form('crystal',3.18,-.44,-.09,.71,.65,2.42,'ore',33,k)
+            form('slab',.10,-.74,-.25,8.05,1.09,.33,'stone',0,k)
+            return
+        profiles=((-3.55,1.52,.87),(-1.73,2.18,.51),(.11,1.92,1.06),(2.85,2.60,.65))
+        for j,(u,span,level) in enumerate(profiles):
+            hh=h*level*(.82+.28*math.sin(k*.71+j*1.28)**2)
+            if k==0:
+                hh*=(1.58,.62,1.85,.72)[j]
+            elif k==1:
+                hh*=(.38,1.44,.50,1.47)[j]
+            form('ridge_rock',u,-.39,-.19,span,1.79,hh,'fault',37*math.sin(j-.7*k),k*12+j)
+            form('ridge_rock',u+.21,-.48,-.25,span*.76,1.64,hh*.29,'rock',22*math.cos(j-k),k*12+j+3)
+            if j%2:form('crystal',u,.24,-.11,.56,.50,max(.35,hh*.28),'ore',25*j,k+j)
     elif style=='forest':
         form('moss',0,-.46,-.12,8.15,2.30,.90,'rock',0,k)
         for j in range(2+k%3):

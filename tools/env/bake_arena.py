@@ -108,7 +108,11 @@ def path_distance(x,y,path):
         prev=qx,qy
     return distance
 
+glow_alpha=None
+
 def theme_ground(x,y):
+    global glow_alpha
+    glow_alpha = None
     base=np.array(theme['base'])
     shade=np.array(theme['shadow'])
     detail=np.array(theme['detail'])
@@ -221,6 +225,7 @@ def theme_ground(x,y):
             color+=(coverage*(19*tone-39*joint+18*lip-11*grit))[...,None]
         if theme.get('mineral'):
             molten=theme['mineral']
+            glow_alpha=np.zeros(x.shape)
             for px,py,qx,qy,w in molten['lines']:
                 if np.min(x)>max(px,qx)+2 or np.max(x)<min(px,qx)-2 or np.min(y)>max(py,qy)+2 or np.max(y)<min(py,qy)-2: continue
                 a,b=qx-px,qy-py
@@ -230,6 +235,7 @@ def theme_ground(x,y):
                 core=np.exp(-(d/w)**2)*clip(.76+.36*chips)
                 color=color*(1-halo[...,None])+np.array(molten['halo'])*halo[...,None]
                 color=color*(1-core[...,None])+np.array(molten['core'])*core[...,None]
+                np.maximum(glow_alpha,halo*.48+core*.63,out=glow_alpha)
     edge=np.minimum.reduce([x,y,size-x,size-y])
     exterior=edge<0
     color*=np.where(exterior,1,.69+.31*clip(ao/1.7))[...,None]
@@ -241,6 +247,7 @@ def theme_ground(x,y):
         detail=(30*landform+24*ridge+11*rib+7*chips)
         mass=clip(.6+landform*.82+ridge*.47)
         beyond=outside+(color-outside)*extent[...,None]**1.1
+        beyond+=modern.get("edgeLift",0)*extent[...,None]
         beyond+=((detail-19*mass)*extent**.42*modern.get("edgeContrast",1))[...,None]
         color[exterior]=beyond[exterior]
     elif exterior.any():
@@ -256,9 +263,16 @@ keys=[tuple(map(int,k.split('_'))) for k in ground['chunks']]
 minx,miny=np.min(keys,axis=0)*chunk
 maxx,maxy=(np.max(keys,axis=0)+1)*chunk
 canvas=Image.new('RGB',(maxx-minx,maxy-miny))
+glow_keys=[]
 for cx,cy in keys:
     xx,yy=np.meshgrid(np.arange(chunk)+cx*chunk-ox+.5,np.arange(chunk)+cy*chunk-oy+.5)
     canvas.paste(Image.fromarray(bake_ground(xx/width+yy/height,yy/height-xx/width)),(cx*chunk-minx,cy*chunk-miny))
+    if glow_alpha is not None and np.max(glow_alpha)>.05:
+        rgba=np.empty((chunk,chunk,4),dtype=np.uint8)
+        rgba[:,:,:3]=theme['mineral']['core']
+        rgba[:,:,3]=np.uint8(255*clip(glow_alpha))
+        Image.fromarray(rgba).save(out/f'{kit}_glow_{cx}_{cy}.png',optimize=True)
+        glow_keys.append(f'{cx}_{cy}')
 draw=ImageDraw.Draw(canvas,'RGBA')
 def project(x,y):
     return (ox-minx+(x-y)*width/2,oy-miny+(x+y)*height/2)
@@ -384,4 +398,7 @@ if theme and 'ARENA_BACKGROUND' not in source:
 if theme and 'ARENA_AIR' not in source:
     air=theme.get('air',{'snow':'snow','moss':'mist'}.get(theme['mode'],'still'))
     source+='\nexport const ARENA_AIR = '+json.dumps(air)+';\n'
+if glow_keys:
+    source=re.sub(r'\nexport const ARENA_GLOW = .*?;\n','\n',source)
+    source+='\nexport const ARENA_GLOW = '+json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=glow_keys),separators=(',',':'))+';\n'
 atlas.write_text(re.sub(r'(?<=number\]> = ).*?;',lambda m:json.dumps(meta,separators=(',',':'))+';',source,count=1),encoding='utf8',newline='\n')

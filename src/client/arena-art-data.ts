@@ -1466,12 +1466,12 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "10": {
     "kit": "vein10",
     "environment": "underground",
-    "darkness": 0.8,
-    "playerRadius": 4.55,
-    "ambient": "9,17,38",
+    "darkness": 0.72,
+    "playerRadius": 4.65,
+    "ambient": "4,12,29",
     "playerColor": "169,218,255",
-    "fireColor": "75,156,240",
-    "fireRadius": 3.15,
+    "fireColor": "68,164,255",
+    "fireRadius": 2.8,
     "density": 0.59,
     "obstacles": [
       "mineral-fault",
@@ -1487,16 +1487,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
           [
             "southern-keyway",
             0,
-            0
-          ],
-          [
-            "brazier",
-            -3.5,
-            0
-          ],
-          [
-            "brazier",
-            3.5,
             0
           ]
         ],
@@ -1568,6 +1558,34 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
           "low-glint",
           "shallow-shelf"
         ]
+      ],
+      [
+        "fixed",
+        28.5,
+        0.5,
+        [
+          [
+            "recessed-lamp",
+            0,
+            0
+          ]
+        ],
+        1.4,
+        []
+      ],
+      [
+        "fixed",
+        44.5,
+        0.5,
+        [
+          [
+            "recessed-lamp",
+            0,
+            0
+          ]
+        ],
+        1.4,
+        []
       ]
     ]
   }

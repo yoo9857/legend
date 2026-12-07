@@ -225,6 +225,17 @@ function shine(ctx: CanvasRenderingContext2D, x: number, y: number, radius: numb
   ctx.restore();
 }
 
+function mineralGlow(ctx: CanvasRenderingContext2D, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, now: number): void {
+  const glow = arena.atlas.ARENA_GLOW;
+  const pulse = arena.atlas.ARENA_ROUND2?.pulse;
+  if (!glow || !pulse) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = pulse[2]*(1.2+.75*Math.sin(now/pulse[1]));
+  drawEnvGround(ctx,sx(0,0),sy(0,0),w,h,arena.root,glow,'glow');
+  ctx.restore();
+}
+
 export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: Arena, sx: Screen, sy: Screen, w: number, h: number, players: Point[], now: number): void {
   if (!shade) {
     shade = document.createElement('canvas');
@@ -236,6 +247,7 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
   const key = [Math.floor(now / 65), w, h, sx(0,0) >> 3, sy(0,0) >> 3, ...players.flatMap(p => [sx(p.x,p.y) >> 4, sy(p.x,p.y) >> 4])].join(',');
   if (lastMap === map && key === lastLight) {
     ctx.drawImage(shade,0,0,w,h);
+    mineralGlow(ctx,arena,sx,sy,w,h,now);
     return;
   }
   lastMap = map;
@@ -270,6 +282,7 @@ export function arenaLight(ctx: CanvasRenderingContext2D, map: GameMap, arena: A
     shine(mask,x,y,r,'rgba(' + (pulse?.[0] ?? arena.settings.fireColor) + ','+((pulse?.[2] ?? .32)*flicker)+')','transparent');
   }
   ctx.drawImage(shade,0,0,w,h);
+  mineralGlow(ctx,arena,sx,sy,w,h,now);
 }
 
 export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number, h: number, now: number): void {

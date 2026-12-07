@@ -31,13 +31,13 @@ function chunkPositions(atlas: GroundAtlas) {
   return positions;
 }
 
-export function drawEnvGround(ctx: CanvasRenderingContext2D, zx: number, zy: number, W: number, H: number, root = '/assets/env/', atlas: GroundAtlas = ENV_GROUND): void {
+export function drawEnvGround(ctx: CanvasRenderingContext2D, zx: number, zy: number, W: number, H: number, root = '/assets/env/', atlas: GroundAtlas = ENV_GROUND, kind: "ground" | "glow" = "ground"): void {
   const { chunk } = atlas;
   for (const { id, dx, dy } of chunkPositions(atlas)) {
     const x = zx + dx;
     const y = zy + dy;
     if (x > W || y > H || x + chunk < 0 || y + chunk < 0) continue;
-    const img = image(`${root}ground_${id}.jpg`);
+    const img = image(`${root}${kind}_${id}.${kind === "ground" ? "jpg" : "png"}`);
     if (img) ctx.drawImage(img, x, y);
   }
 }
