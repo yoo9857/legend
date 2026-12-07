@@ -1072,5 +1072,128 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         ]
       ]
     ]
+  },
+  "9": {
+    "kit": "barrier9",
+    "environment": "underground",
+    "darkness": 0.71,
+    "playerRadius": 4.7,
+    "ambient": "22,14,36",
+    "playerColor": "217,175,242",
+    "fireColor": "176,111,247",
+    "fireRadius": 3.05,
+    "density": 0.52,
+    "obstacles": [
+      "west-jamb",
+      "east-shard",
+      "marker-knot"
+    ],
+    "clusters": [
+      [
+        "fixed",
+        12.9,
+        0.5,
+        [
+          [
+            "western-seal",
+            0,
+            0
+          ],
+          [
+            "brazier",
+            2.5,
+            0
+          ]
+        ],
+        1.45,
+        []
+      ],
+      [
+        "fixed",
+        52.9,
+        0.5,
+        [
+          [
+            "eastern-crown",
+            0,
+            0
+          ],
+          [
+            "brazier",
+            -2.5,
+            0
+          ]
+        ],
+        1.45,
+        []
+      ],
+      [
+        "reserve",
+        15,
+        22,
+        [
+          [
+            "west-jamb",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "fallen-ward",
+          "restraint-scraps"
+        ]
+      ],
+      [
+        "reserve",
+        48,
+        27,
+        [
+          [
+            "east-shard",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "east-scree",
+          "split-gravel"
+        ]
+      ],
+      [
+        "reserve",
+        21,
+        49,
+        [
+          [
+            "marker-knot",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "seal-platform",
+          "fallen-ward"
+        ]
+      ],
+      [
+        "reserve",
+        43,
+        50,
+        [
+          [
+            "east-shard",
+            0,
+            0
+          ]
+        ],
+        1.42,
+        [
+          "east-scree"
+        ]
+      ]
+    ]
   }
 };
