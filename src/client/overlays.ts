@@ -4,6 +4,7 @@ import type { Layer, Place } from '../data/atlas.ts';
 import { STAGES, STAGE_COUNT } from '../data/saga.ts';
 import { SEAL_GATE, TIER_NAMES, TREE, TREE_COLUMNS, learnBlock, nodeText } from '../data/tree.ts';
 import type { GameClient } from '../net/client.ts';
+import { loadedIcon, preloadIcons } from './icons.ts';
 import type { ClassId } from '../sim/types.ts';
 import type { Snapshot } from '../sim/world.ts';
 
@@ -34,6 +35,8 @@ function svg(parent: Element, tag: string, attrs: Record<string, string | number
 }
 
 export function createOverlays(source: Source) {
+  preloadIcons('tree', Object.keys(TREE));
+  preloadIcons('map', ['up', 'down']);
   const treeBox = el('tree');
   const mapBox = el('atlas');
   let treeOpen = false;
@@ -105,6 +108,11 @@ export function createOverlays(source: Source) {
       const btn = add(canvas, 'button', `tnode ${status}${id === treeFocus ? ' focus' : ''}${node.tier === 6 ? ' seal' : ''}`);
       btn.style.left = nodeX(node.col) + 'px';
       btn.style.top = nodeY(node.tier) + 'px';
+      const pic = loadedIcon('tree', id);
+      if (pic) {
+        btn.classList.add('pic');
+        btn.style.background = `linear-gradient(rgba(20,17,27,.6), rgba(20,17,27,.6)), url(${pic.src}) center / cover`;
+      }
       add(btn, 'b', '', node.name);
       add(btn, 'em', '', '●'.repeat(rank) + '○'.repeat(node.max - rank));
       const focus = () => {
@@ -197,6 +205,11 @@ export function createOverlays(source: Source) {
     const body = add(panel, 'div', 'body');
     const sheet = svg(body, 'svg', { viewBox: `0 0 ${ATLAS_W} ${ATLAS_H}`, width: ATLAS_W, height: ATLAS_H, class: 'sheet ' + mapLayer });
     svg(sheet, 'rect', { class: 'ground', x: 0, y: 0, width: ATLAS_W, height: ATLAS_H });
+    const painted = loadedIcon('map', mapLayer);
+    if (painted) {
+      svg(sheet, 'image', { href: painted.src, x: 0, y: 0, width: ATLAS_W, height: ATLAS_H, preserveAspectRatio: 'xMidYMid slice' });
+      sheet.classList.add('painted');
+    }
     if (mapLayer === 'up') {
       svg(sheet, 'path', { class: 'river', d: 'M-10 470 C120 520 240 462 360 500 S600 520 700 486 S820 500 870 470' });
       svg(sheet, 'path', { class: 'ridge', d: 'M150 150 l22 -40 l18 30 l20 -46 l26 50 l16 -24 l22 40 M60 200 l20 -34 l18 26 l16 -30 l22 40' });

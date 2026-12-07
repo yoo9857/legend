@@ -14,10 +14,11 @@
     "sim": "node tools/sim.ts",
     "saga-sim": "node tools/saga-sim.ts",
     "data": "node tools/build-data.ts",
+    "art": "node tools/art.ts",
     "rules": "node tools/check.ts",
     "strip-comments": "node tools/comments.ts --strip",
     "check": "tsc --noEmit && node tools/check.ts && node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",
-    "verify": "node tools/saga-sim.ts 1 1 60 blade --strict",
+    "verify": "node tools/saga-sim.ts 1 1 60 blade --strict && node tools/saga-sim.ts 3 3 30 blade --strict",
     "verify:screens": "node tools/verify-screens.mjs",
     "test": "node --test test/sim.test.ts test/saga.test.ts test/fuzz.test.ts",
     "typecheck": "tsc --noEmit"

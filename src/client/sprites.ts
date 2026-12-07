@@ -1,12 +1,15 @@
 import { isWall } from '../sim/map.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId } from '../sim/types.ts';
+import { MONSTERS } from '../data/content.ts';
 
 export const TILE = 48;
 const U = TILE / 48;
 const OUTLINE = '#15101a';
 
 const SPRITE_TILES: Record<string, number> = { blade: 1.5, archer: 1.5, mystic: 1.5, imp: 1.1, hound: 0.9, wraith: 1.5, ogre: 2, serpent: 2.4 };
+const DIRECTIONAL = Object.keys(SPRITE_TILES);
+for (const [id, d] of Object.entries(MONSTERS)) if (d.look) SPRITE_TILES[id] = SPRITE_TILES[d.look] * (d.scale ?? 1);
 const images: Record<string, HTMLImageElement> = {};
 const dirImages: Record<string, HTMLImageElement[]> = {};
 const DIR_FRAME_TILES = 2.6;
@@ -21,7 +24,7 @@ export function loadSprites(): void {
       images[key] = img;
     };
     img.src = `/assets/${key}.png`;
-    for (let d = 0; d < 8; d++) {
+    for (let d = 0; d < 8 && DIRECTIONAL.includes(key); d++) {
       const di = new Image();
       di.onload = () => {
         (dirImages[key] ??= [])[d] = di;
@@ -46,7 +49,9 @@ function drawDirSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y:
   return true;
 }
 
-function drawImageSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, flip: number): boolean {
+export const hasOwnImage = (key: string) => !!images[key];
+
+export function drawImageSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, flip: number): boolean {
   const img = images[key];
   if (!img) return false;
   const h = SPRITE_TILES[key] * TILE;

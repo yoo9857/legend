@@ -252,7 +252,7 @@ export const ITEM_BASES: ItemBase[] = ${json(ITEM_BASES)};
 export const RARITIES: Rarity[] = ${json(RARITIES)};
 `;
 
-const note = (title: string, body: string) => `---\nkind: 표\n---\n\n이 노트는 data 폴더의 CSV 에서 만들어진다. 여기서 고치지 않는다. CSV 를 고치고 npm run data 를 돌린다.\n\n${body.trim()}\n`;
+const note = (_title: string, body: string) => `---\nkind: 표\n---\n\n이 노트는 data 폴더의 CSV 에서 만들어진다. 여기서 고치지 않는다. CSV 를 고치고 npm run data 를 돌린다.\n\n${body.trim()}\n`;
 const table = (head: string[], rows: (string | number | undefined)[][]) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map((c) => (c === undefined || c === '' ? ' ' : String(c).replaceAll('|', '/'))).join(' | ')} |`)].join('\n');
 const noteNames = new Set<string>();
 const collectNotes = (dir: string) => {
@@ -345,6 +345,25 @@ ${table(['이름', '부위', '갈래', '공격', '방어', '덤 옵션'], ITEM_B
 
 ## 등급
 ${table(['등급', '이름', '확률', '힘 배수', '옵션 수'], RARITIES.map((r, i) => [i, r.name, `${round(r.chance * 100)}%`, r.power, r.options]))}
+`),
+  '세계관/제작/표/그림 자리.md': note('그림 자리', `
+그린 그림을 아래 이름으로 public/assets 폴더에 넣으면 게임이 임시 그림 대신 그것을 쓴다. 서버를 끄지 않고 브라우저만 새로 고친다. 배경이 투명한 PNG 다. 어느 것이 들어 있고 어느 것이 비었는지는 npm run art 가 보여 준다. 규격은 docs 폴더의 에셋제작지시서를 따른다.
+
+## 인물과 요괴
+발이 그림 맨 아래 가운데에 오게, 오른쪽을 보는 모습으로 그린다. 높이는 칸 수이고 한 칸이 48픽셀이다.
+${table(['파일', '무엇', '높이(칸)', '지금 쓰는 임시 그림'], [...Object.entries(CLASS_ROWS).map(([id, c]) => [`${id}.png`, c.name, 1.5, '코드로 그린 그림 또는 8방향 그림']), ...Object.entries(MONSTERS).map(([id, d]) => [`${id}.png`, d.name, round(({ imp: 1.1, hound: 0.9, wraith: 1.5, ogre: 2, serpent: 2.4 } as Record<string, number>)[d.look || id] * (d.scale ?? 1)), d.look ? `${MONSTERS[d.look].name} 그림을 키우고 빛깔을 바꾼 것` : '코드로 그린 그림'])])}
+
+## 무공과 심법의 아이콘
+정사각형이다. 레벨업 카드와 판의 아래쪽 칸에 나온다. skill 폴더에 넣는다.
+${table(['파일', '무엇', '갈래'], [...Object.entries(WEAPONS).map(([id, w]) => [`skill/${id}.png`, w.name, w.evolved ? '합쳐진 무공' : `${w.path}의 무공`]), ...Object.entries(PASSIVES).map(([id, p]) => [`skill/${id}.png`, p.name, '심법'])])}
+
+## 경지의 아이콘
+정사각형이다. 경지 창의 마디 바탕에 깔린다. tree 폴더에 넣는다.
+${table(['파일', '무엇', '층'], Object.entries(TREE).map(([id, n]) => [`tree/${id}.png`, n.name, n.tier]))}
+
+## 지도
+가로 860, 세로 540 의 비율이다. 땅의 표시와 길은 게임이 그 위에 그린다. 땅의 자리는 src/data/atlas.ts 에 있다.
+${table(['파일', '무엇'], [['map_up.png', '땅 위'], ['map_down.png', '땅 아래']])}
 `),
   '세계관/제작/표/수치 표.md': note('수치', `
 ${table(['갈래', '열쇠', '값', '설명'], ruleRows.map((r) => [r.cells['갈래'], r.cells['열쇠'], r.cells['값'], r.cells['설명']]))}

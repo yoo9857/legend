@@ -9,10 +9,15 @@ import { loopbackPair } from '../src/net/transport.ts';
 import type { ClassId, GameEvent } from '../src/sim/types.ts';
 import { unlockedStage } from '../src/sim/run.ts';
 
-const seed = Number(process.argv[2] ?? 1);
-const count = Number(process.argv[3] ?? 1);
-const runs = Number(process.argv[4] ?? 30);
-const first = (process.argv[5] ?? 'blade') as ClassId;
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const seed = Number(args[0] ?? 1);
+const count = Number(args[1] ?? 1);
+const runs = Number(args[2] ?? 30);
+const first = (args[3] ?? 'blade') as ClassId;
+if (!['blade', 'archer', 'mystic'].includes(first) || ![seed, count, runs].every(Number.isFinite) || count < 1 || count > 4) {
+  console.log('쓰는 법: node tools/saga-sim.ts [시드] [봇 수 1~4] [판 수] [blade|archer|mystic] [--strict]');
+  process.exit(1);
+}
 const order: ClassId[] = [first, ...(['blade', 'archer', 'mystic'] as ClassId[]).filter((c) => c !== first)];
 
 const server = new GameServer(seed, 0, { saga: true, store: memoryStore() });

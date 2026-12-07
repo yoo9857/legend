@@ -1,4 +1,5 @@
-import { CLASSES, MONSTERS, RARITIES, SKILLS, itemScore } from '../data/content.ts';
+import { CLASSES, MONSTERS, RARITIES, RULES, SKILLS, itemScore } from '../data/content.ts';
+import { iconElement, loadedIcon, preloadIcons } from './icons.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
 import { createOverlays } from './overlays.ts';
@@ -11,13 +12,12 @@ import { VILLAGE_FLOOR, isWall, zoneAt } from '../sim/map.ts';
 import type { GameMap } from '../sim/map.ts';
 import type { ClassId, GameEvent, Item, Slot, StatKey } from '../sim/types.ts';
 import type { Snapshot } from '../sim/world.ts';
-import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawWall, edgeWalls, figureHeight, isoX, isoY, loadSprites, unIso } from './sprites.ts';
+import { ISO_H, ISO_W, TILE, WALL_H, buildIsoFloor, drawMonster, drawPlayer, drawImageSprite, drawWall, edgeWalls, figureHeight, hasOwnImage, isoX, isoY, loadSprites, unIso } from './sprites.ts';
 import type { IsoFloor } from './sprites.ts';
 import { GROUND_MINI_COLOR, drawEnvGround, envSprites } from './env.ts';
 
 const TICK_MS = 50;
 const CLASS_COLOR: Record<ClassId, string> = { blade: '#e8c15a', archer: '#6fcf7a', mystic: '#6fb7ff' };
-const MONSTER_COLOR: Record<string, string> = { imp: '#9b6bd6', hound: '#e2672e', wraith: '#bcd8ff', ogre: '#7d8a4a', serpent: '#2fa37a' };
 const RARITY_COLOR = RARITIES.map((r) => r.color);
 const STAT_NAME: Record<StatKey, string> = { might: '근력', vigor: '체력', mind: '영력', agility: '민첩' };
 const SLOT_NAME: Record<Slot, string> = { weapon: '무기', armor: '방어구', charm: '장신구' };
@@ -53,7 +53,7 @@ let toast = { text: '', born: -1e9 };
 let lastCd = [0, 0, 0];
 let bagOpen = false;
 let bagKey = '';
-const hubOpen = true;
+preloadIcons('skill', [...Object.keys(WEAPONS), ...Object.keys(PASSIVES)]);
 const vfx = createVfx();
 let lastFrame = 0;
 const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
@@ -78,6 +78,9 @@ function connectWs(url: string): Promise<Conn> {
       resolve({
         send: (msg) => {
           if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+        },
+        sendText: (json) => {
+          if (ws.readyState === WebSocket.OPEN) ws.send(json);
         },
         onMessage: (cb) => {
           onMsg = cb;
@@ -200,7 +203,7 @@ function node(tag: string, text: string, cls: string, parent: HTMLElement): HTML
 
 function renderHub(snap: Snapshot): void {
   const you = client?.you;
-  const show = snap.saga && !snap.run && hubOpen && !!you;
+  const show = snap.saga && !snap.run && !!you;
   hubBox.style.display = show ? 'block' : 'none';
   if (!show || !you) return;
   const unlocked = Math.min(STAGE_COUNT, Math.max(...snap.players.map((p) => p.cleared)) + 1);
@@ -248,6 +251,8 @@ function renderLevelUp(): void {
   run.choices.forEach((id, i) => {
     const d = describeChoice(id, run.weapons, run.passives);
     const btn = node('button', '', 'card ' + d.kind, cards);
+    const pic = iconElement('skill', d.icon);
+    if (pic) btn.appendChild(pic);
     node('i', d.tag, '', btn);
     node('b', d.title, '', btn);
     if (d.max > 0) node('em', '●'.repeat(d.lv) + '○'.repeat(d.max - d.lv), '', btn);
@@ -639,7 +644,10 @@ function frame(now: number): void {
         const x = sx(p.x, p.y);
         const y = sy(p.x, p.y);
         const moving = Math.hypot(mv.dx, mv.dy) > 0.01;
-        if (sc !== 1 || def.hue) {
+        const own = !!def.look && hasOwnImage(m.type);
+        if (own) {
+          drawImageSprite(ctx, m.type, x, y, faceDir.get(m.id) ?? 1);
+        } else if (sc !== 1 || def.hue) {
           ctx.save();
           ctx.translate(x, y);
           ctx.scale(sc, sc);
@@ -649,7 +657,7 @@ function frame(now: number): void {
         } else {
           drawMonster(ctx, x, y, look, faceDir.get(m.id) ?? 1, moving, now, m.state !== 'idle');
         }
-        const top = y - figureHeight(look) * sc;
+        const top = own ? y - figureHeight(m.type) : y - figureHeight(look) * sc;
         const w = Math.max(30, def.radius * TILE * 2);
         if (big || (!snap.run && m.hp < m.maxHp)) bar(x - w / 2, top - 10, w, 4, m.hp / m.maxHp, '#e0483e');
         if (big) text(def.name, x, top - 15, 13, '#ffb3a8', 'center');
@@ -891,9 +899,9 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
 
   const size = 54;
   const gap = 8;
-  const items: { name: string; lv: string; color: string; cd?: number }[] = [
-    ...mine.weapons.map((w) => ({ name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
-    ...Object.keys(mine.passives).map((k) => ({ name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#9a90ad' })),
+  const items: { id?: string; name: string; lv: string; color: string; cd?: number }[] = [
+    ...mine.weapons.map((w) => ({ id: w.id, name: WEAPONS[w.id].name, lv: WEAPONS[w.id].evolved ? '합' : `${w.lv}단`, color: WEAPONS[w.id].evolved ? '#ffd84a' : CLASS_COLOR[me.cls] })),
+    ...Object.keys(mine.passives).map((k) => ({ id: k, name: PASSIVES[k].name, lv: `${mine.passives[k]}단`, color: '#9a90ad' })),
     { name: '보법', lv: 'Space', color: '#ffffff', cd: you.cd[2] },
   ];
   const x0 = W / 2 - (items.length * (size + gap) - gap) / 2;
@@ -905,11 +913,17 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
     ctx.strokeStyle = it.color;
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, size, size);
-    text(it.name.length > 4 ? it.name.slice(0, 4) : it.name, x + size / 2, y + 24, it.name.length > 3 ? 11 : 13, '#ffffff', 'center');
+    const pic = it.id ? loadedIcon('skill', it.id) : undefined;
+    if (pic) {
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(pic, x + 2, y + 2, size - 4, size - 4);
+      ctx.globalAlpha = 1;
+    } else text(it.name.length > 4 ? it.name.slice(0, 4) : it.name, x + size / 2, y + 24, it.name.length > 3 ? 11 : 13, '#ffffff', 'center');
     text(it.lv, x + size / 2, y + 43, 11, it.color, 'center');
     if (it.cd && it.cd > 0.05) {
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
-      ctx.fillRect(x, y + size * (1 - it.cd / 4), size, size * (it.cd / 4));
+      const part = Math.min(1, it.cd / RULES.dash_cd);
+      ctx.fillRect(x, y + size * (1 - part), size, size * part);
       text(it.cd.toFixed(1), x + size / 2, y + size / 2 + 7, 18, '#ffffff', 'center');
     }
   });

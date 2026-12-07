@@ -101,28 +101,33 @@ export function runMods(run: { passives: Record<string, number>; tree: RunBonus 
 
 export const runNeed = (level: number) => RULES.run_need_base + level * RULES.run_need_per_level;
 
-export type ChoiceCard = { title: string; tag: string; text: string; hint: string; lv: number; max: number; kind: 'weapon' | 'passive' | 'evolve' | 'supply' };
+export function josa(word: string, withBatchim: string, without: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return word + (code >= 0 && code <= 11171 && code % 28 !== 0 ? withBatchim : without);
+}
+
+export type ChoiceCard = { icon: string; title: string; tag: string; text: string; hint: string; lv: number; max: number; kind: 'weapon' | 'passive' | 'evolve' | 'supply' };
 
 export function describeChoice(id: string, weapons: { id: string; lv: number }[], passives: Record<string, number>): ChoiceCard {
   const [kind, key] = id.split(':');
   if (kind === 'e') {
     const from = WEAPONS[key];
     const to = WEAPONS[from.evolve?.to ?? key];
-    return { title: to.name, tag: `무공의 합 · ${from.name} + ${PASSIVES[from.evolve?.with ?? '']?.name ?? ''}`, text: to.desc, hint: '', lv: 0, max: 0, kind: 'evolve' };
+    return { icon: from.evolve?.to ?? key, title: to.name, tag: `무공의 합 · ${from.name} + ${PASSIVES[from.evolve?.with ?? '']?.name ?? ''}`, text: to.desc, hint: '', lv: 0, max: 0, kind: 'evolve' };
   }
   if (kind === 'w') {
     const lv = (weapons.find((w) => w.id === key)?.lv ?? 0) + 1;
     const def = WEAPONS[key];
     const ev = def.evolve;
-    const hint = ev ? `끝 단계에서 ${PASSIVES[ev.with].name}${passives[ev.with] ? '(지님)' : ''}와 합쳐 ${WEAPONS[ev.to].name}` : '';
-    return { title: def.name, tag: lv === 1 ? `새 무공 · ${def.path}` : def.path, text: weaponUpText(key, lv), hint, lv, max: WEAPON_MAX, kind: 'weapon' };
+    const hint = ev ? `끝 단계에서 ${josa(PASSIVES[ev.with].name, '과', '와')} 합쳐 ${WEAPONS[ev.to].name}${passives[ev.with] ? ' · 심법은 지녔다' : ''}` : '';
+    return { icon: key, title: def.name, tag: lv === 1 ? `새 무공 · ${def.path}` : def.path, text: weaponUpText(key, lv), hint, lv, max: WEAPON_MAX, kind: 'weapon' };
   }
   if (kind === 'p') {
     const lv = (passives[key] ?? 0) + 1;
     const pair = Object.values(WEAPONS).find((w) => w.evolve?.with === key);
-    return { title: PASSIVES[key].name, tag: lv === 1 ? '새 심법' : '심법', text: PASSIVES[key].desc, hint: pair ? `${pair.name}의 합에 든다` : '', lv, max: PASSIVE_MAX, kind: 'passive' };
+    return { icon: key, title: PASSIVES[key].name, tag: lv === 1 ? '새 심법' : '심법', text: PASSIVES[key].desc, hint: pair ? `${pair.name}의 합에 든다` : '', lv, max: PASSIVE_MAX, kind: 'passive' };
   }
-  const supply = { hint: '', lv: 0, max: 0, kind: 'supply' as const };
+  const supply = { icon: '', hint: '', lv: 0, max: 0, kind: 'supply' as const };
   return key === 'gold' ? { title: '금화', tag: '보급', text: '금화를 얻는다', ...supply } : { title: '숨 고르기', tag: '보급', text: '체력을 30% 회복한다', ...supply };
 }
 

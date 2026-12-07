@@ -1,6 +1,6 @@
 import type { ClassId } from '../sim/types.ts';
 import { CLASS_ROWS, RULES, TREE } from './generated.ts';
-import { STARTER, WEAPONS } from './saga.ts';
+import { STARTER, WEAPONS, josa } from './saga.ts';
 
 export type TreeMods = {
   dmg: number;
@@ -68,7 +68,7 @@ export function learnBlock(id: string, tree: Record<string, number>, points: num
 }
 
 export function nodeText(id: string, cls: ClassId): string {
-  if (id === 'b2') return `${WEAPONS[STARTER[cls]].name}이(가) 한 단계 높게 시작한다`;
-  if (id === 'b3') return `${WEAPONS[SECOND_WEAPON[cls]].name}을(를) 들고 시작한다`;
+  if (id === 'b2') return `${josa(WEAPONS[STARTER[cls]].name, '이', '가')} 한 단계 높게 시작한다`;
+  if (id === 'b3') return `${josa(WEAPONS[SECOND_WEAPON[cls]].name, '을', '를')} 들고 시작한다`;
   return TREE[id].text;
 }

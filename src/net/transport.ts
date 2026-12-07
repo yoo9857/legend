@@ -2,6 +2,7 @@ import net from 'node:net';
 
 export type Conn = {
   send(msg: unknown): void;
+  sendText(json: string): void;
   onMessage(cb: (msg: unknown) => void): void;
   onClose(cb: () => void): void;
   close(): void;
@@ -14,6 +15,9 @@ export function loopbackPair(): [Conn, Conn] {
   const end = (self: typeof a, peer: typeof a): Conn => ({
     send: (msg) => {
       if (peer.open) peer.msg(JSON.parse(JSON.stringify(msg)));
+    },
+    sendText: (json) => {
+      if (peer.open) peer.msg(JSON.parse(json));
     },
     onMessage: (cb) => {
       self.msg = cb;
@@ -59,6 +63,9 @@ function wrapSocket(socket: net.Socket): Conn {
   return {
     send: (msg) => {
       if (!socket.destroyed) socket.write(JSON.stringify(msg) + '\n');
+    },
+    sendText: (json) => {
+      if (!socket.destroyed) socket.write(json + '\n');
     },
     onMessage: (cb) => {
       onMsg = cb;

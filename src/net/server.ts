@@ -108,9 +108,10 @@ export class GameServer {
     const events = this.world.events;
     this.world.events = [];
     if (events.some((e) => e.e === 'result')) for (const c of this.clients.values()) this.persist(c);
+    const shared = JSON.stringify({ world, events }).slice(1);
     for (const [conn, c] of this.clients) {
       const p = this.world.players.get(c.pid);
-      this.send(conn, { t: 'snap', ack: c.ack, world, you: p ? privateView(p) : null, events });
+      conn.sendText(`{"t":"snap","ack":${c.ack},"you":${JSON.stringify(p ? privateView(p) : null)},${shared}`);
     }
   }
 

@@ -20,6 +20,9 @@ export function attachWs(server: Server, onConn: (conn: Conn) => void): void {
       send: (msg) => {
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
       },
+      sendText: (json) => {
+        if (ws.readyState === ws.OPEN) ws.send(json);
+      },
       onMessage: (cb) => {
         onMsg = cb;
       },
