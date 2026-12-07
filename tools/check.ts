@@ -9,6 +9,7 @@ import { MONSTERS } from '../src/data/content.ts';
 import { PASSIVES, STAGES, WEAPONS } from '../src/data/saga.ts';
 import { PLACES, REGION_LABELS } from '../src/data/atlas.ts';
 import { TIER_NAMES, TREE } from '../src/data/tree.ts';
+import { checkSkills } from './skills.ts';
 import { codeFiles, forbiddenComments, repoPath } from './comments.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -136,6 +137,10 @@ const checks: Record<string, Check> = {
       const r = spawnSync(process.execPath, [join(ROOT, 'tools/build-data.ts'), '--check'], { encoding: 'utf8' });
       return r.status === 0 ? [] : r.stdout.trim().split(/\r?\n/);
     },
+  },
+  'skill-notes': {
+    why: '스킬과 경공 180종의 수치 원본은 data/스킬.csv 이고, 글은 인물별 노트에 있다. 이름, 내력, 재사용이 같아야 하고, CSV 의 수치는 노트의 문장에도 있어야 한다.',
+    run: () => checkSkills(),
   },
   'no-comments': {
     why: '주석은 쓰지 않는다. 설명이 필요하면 이름을 바꾸거나 구조를 고치고, 두루 걸친 약속은 CLAUDE.md 에 적는다. 실행 도구 맨 위의 사용법만 남긴다. 지우려면 node tools/comments.ts --strip',

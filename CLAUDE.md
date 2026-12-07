@@ -20,6 +20,7 @@ npm run verify:screens   진짜 브라우저로 거점 → 판 → 레벨업 →
 | 자리 | 하는 일 |
 |---|---|
 | `data/` | 수치와 이름의 원본. 엑셀로 고치는 CSV(요괴, 요괴기술, 역할, 수치, 무공, 무공단계, 심법, 경지, 편, 편출현, 편정예, 아이템, 등급). 고친 뒤 `npm run data`. |
+| `data/스킬.csv` | 세 인물의 스킬과 경공 180종 기획안의 수치. 아직 게임이 읽지 않는다. 글은 `세계관/체계/<인물>의 스킬과 경공.md`. 둘을 `tools/skills.ts` 가 잇는다. |
 | `src/data/` | CSV 에서 만들어진 표(`generated.ts`, 손대지 않는다)와 그것을 쓰는 함수(`content.ts`, `saga.ts`, `tree.ts`). `atlas.ts` 지도만 아직 손으로 적는다. |
 | `src/sim/` | 규칙. 입출력 없는 순수 로직. `world.ts` 공통, `run.ts` 사가 모드의 판, `map.ts` 맵과 충돌. |
 | `src/net/` | 접속, 틱 루프, 메시지 규격, 저장(`store.ts`). |
@@ -45,6 +46,7 @@ npm run verify:screens   진짜 브라우저로 거점 → 판 → 레벨업 →
 | 게임에 나오는 이름은 보관함에 뿌리가 있다 | `check:lore-names` |
 | 보관함에 끊긴 링크를 두지 않는다 | `check:vault-links` |
 | 수치와 이름의 원본은 `data/*.csv` 다. 만들어진 표는 CSV 와 같아야 한다 | `check:data-fresh` |
+| 스킬과 경공 기획안은 노트(글)와 `data/스킬.csv`(수치)가 서로 맞는다 | `check:skill-notes` |
 | 코드에 주석을 쓰지 않는다(실행 도구 맨 위의 사용법만 예외) | `check:no-comments` |
 | 규칙에는 장치가 있고, 장치는 이 표에 있다 | `check:rule-table` |
 | 콘텐츠 표가 가리키는 요괴와 무공은 실제로 있고, 뒤 편이 앞 편보다 쉽지 않다 | `test:사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 무공이 실제로 있다` |
