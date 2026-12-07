@@ -1,3 +1,5 @@
+import type { TreeMods } from '../data/tree.ts';
+
 export type Vec = { x: number; y: number };
 
 export type ClassId = 'blade' | 'archer' | 'mystic';
@@ -51,6 +53,7 @@ export type Player = {
   bag: Item[];
   input: Input;
   cleared: number;
+  tree: Record<string, number>;
   run?: RunState;
 };
 
@@ -62,6 +65,8 @@ export type RunState = {
   choices: string[];
   queued: number;
   rerolls: number;
+  tree: TreeMods;
+  revives: number;
   gold: number;
   kills: number;
   dash: number;
@@ -77,6 +82,7 @@ export type Profile = {
   equip: Partial<Record<Slot, Item>>;
   bag: Item[];
   cleared: number;
+  tree?: Record<string, number>;
 };
 
 export type MonsterState = 'idle' | 'chase' | 'windup' | 'return';

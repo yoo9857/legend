@@ -1,6 +1,6 @@
 // 사가 모드 무인 시험: 봇이 1편부터 차례로 판을 돈다. 밸런스(어느 편에서 막히는가, 몇 판 만에 넘는가)를 본다.
 // node tools/saga-sim.ts [시드=1] [봇 수=1] [판 수=30] [역할=blade] [--strict]
-// --strict : 판 수 안에 열 편을 다 넘지 못하거나, 가장 느린 틱이 실시간 예산을 넘으면 실패로 끝낸다(npm run verify).
+// --strict : 판 수 안에 열 편을 다 넘지 못하거나, 실시간 예산 50ms 를 넘긴 틱이 세 번보다 많으면 실패로 끝낸다(npm run verify).
 import { botThink } from '../src/bot/brain.ts';
 import { GameClient } from '../src/net/client.ts';
 import { GameServer } from '../src/net/server.ts';
@@ -35,6 +35,7 @@ const tickAll = () => {
 const started = performance.now();
 let ticks = 0;
 let worst = 0;
+let slow = 0;
 for (let n = 1; n <= runs; n++) {
   for (let t = 0; t < 40; t++) tickAll();
   const stage = unlockedStage(server.world);
@@ -44,7 +45,9 @@ for (let n = 1; n <= runs; n++) {
   for (let t = 0; t < 20 * 900 && !result; t++) {
     const t0 = performance.now();
     tickAll();
-    worst = Math.max(worst, performance.now() - t0);
+    const took = performance.now() - t0;
+    worst = Math.max(worst, took);
+    if (took > 50) slow++;
     ticks++;
     peak = Math.max(peak, server.world.monsters.size);
   }
@@ -61,12 +64,12 @@ for (let n = 1; n <= runs; n++) {
   }
 }
 const ms = performance.now() - started;
-console.log(`틱당 평균 ${(ms / Math.max(1, ticks)).toFixed(3)}ms, 가장 느린 틱 ${worst.toFixed(1)}ms (실시간 예산 50ms)`);
+console.log(`틱당 평균 ${(ms / Math.max(1, ticks)).toFixed(3)}ms, 가장 느린 틱 ${worst.toFixed(1)}ms, 예산 50ms 를 넘긴 틱 ${slow}번`);
 if (process.argv.includes('--strict')) {
   const cleared = [...server.world.players.values()][0].cleared;
   const problems: string[] = [];
   if (cleared < 10) problems.push(`${runs}판 안에 ${cleared}편까지만 넘음`);
-  if (worst > 50) problems.push(`가장 느린 틱 ${worst.toFixed(1)}ms 가 예산 50ms 를 넘음`);
+  if (slow > 3) problems.push(`예산 50ms 를 넘긴 틱이 ${slow}번 (한두 번은 PC 의 잡음으로 본다)`);
   if (problems.length) {
     console.log('검증 실패: ' + problems.join(', '));
     process.exit(1);

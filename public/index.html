@@ -44,6 +44,85 @@
   #hub .stage b { display: block; font-weight: normal; }
   #hub .stage span { display: block; font-size: 11px; color: #a79dbb; margin-top: 2px; }
   #hub .dim { color: #8d84a0; font-size: 11px; margin-top: 10px; line-height: 1.6; }
+  #hub .stage.glow { border-color: #7fe9ff; box-shadow: 0 0 14px rgba(127, 233, 255, .35); color: #bff3ff; }
+  #tree, #atlas { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(7, 6, 10, .78); z-index: 5; }
+  #tree .panel, #atlas .panel { background: #14111b; border: 1px solid #4a4058; border-radius: 14px; padding: 16px 20px 20px; max-width: 96vw; max-height: 96vh; overflow: auto; }
+  #tree header, #atlas header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  #tree h2, #atlas h2 { margin: 0 8px 0 0; font-size: 22px; font-weight: normal; letter-spacing: 6px; color: #f0d48a; }
+  #tree header button, #atlas header button { font-family: inherit; font-size: 13px; padding: 6px 14px; background: #2a2437; color: #fff; border: 1px solid #5a4f6e; border-radius: 6px; cursor: pointer; }
+  #tree header button:hover:enabled, #atlas header button:hover { background: #3b3350; }
+  #tree header button:disabled { opacity: .4; cursor: default; }
+  #tree .pts, #atlas .pts { margin-right: auto; padding: 5px 14px; border-radius: 999px; border: 1px solid #3b3348; color: #9a90ad; font-size: 14px; }
+  #tree .pts.has { color: #bff3ff; border-color: #7fe9ff; box-shadow: 0 0 12px rgba(127, 233, 255, .3); }
+  #tree .body, #atlas .body { display: flex; gap: 18px; }
+  #tree .canvas { position: relative; flex: none; border-radius: 10px; overflow: hidden; background: #0f0d15; }
+  #tree .canvas svg { position: absolute; inset: 0; }
+  #tree line { stroke: #332c40; stroke-width: 3; }
+  #tree line.ready { stroke: #5d6f86; stroke-dasharray: 5 5; }
+  #tree line.on { stroke: #f0d48a; }
+  #tree .tier { position: absolute; left: 0; right: 0; height: 98px; border-top: 1px solid #221d2d; }
+  #tree .tier.odd { background: rgba(255, 255, 255, .018); }
+  #tree .tier span { position: absolute; left: 10px; top: 8px; font-size: 12px; letter-spacing: 3px; color: #6f6880; }
+  .tnode { position: absolute; width: 84px; height: 62px; margin: -31px 0 0 -42px; border-radius: 10px; border: 2px solid #3b3348; background: #1b1724; color: #8d84a0;
+    font-family: inherit; cursor: pointer; padding: 0; transition: transform .1s, box-shadow .15s, border-color .15s; }
+  .tnode b { display: block; font-weight: normal; font-size: 14px; }
+  .tnode em { display: block; font-style: normal; font-size: 10px; letter-spacing: 2px; margin-top: 4px; }
+  .tnode.open { border-color: #7fe9ff; color: #e8e4f0; box-shadow: 0 0 14px rgba(127, 233, 255, .3); animation: tbreath 1.8s ease-in-out infinite; }
+  .tnode.on { border-color: #b79a4a; color: #f0d48a; background: #241d16; }
+  .tnode.max { border-color: #f0d48a; color: #1a1408; background: #f0d48a; }
+  .tnode.seal { width: 104px; margin-left: -52px; border-radius: 31px; }
+  .tnode.focus { transform: scale(1.08); z-index: 2; }
+  .tnode.lock { opacity: .55; }
+  .tnode.shake { animation: tshake .25s; }
+  @keyframes tbreath { 50% { box-shadow: 0 0 22px rgba(127, 233, 255, .6); } }
+  @keyframes tshake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .detail { width: 250px; flex: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #cfc8dd; }
+  .detail i { font-style: normal; font-size: 12px; color: #8fb8ff; }
+  .detail h3 { margin: 0; font-size: 24px; font-weight: normal; color: #f0d48a; }
+  .detail em { font-style: normal; font-size: 12px; letter-spacing: 2px; color: #7fe9ff; }
+  .detail p { margin: 6px 0 0; line-height: 1.7; color: #e8e4f0; }
+  .detail small { font-size: 11px; line-height: 1.6; color: #8d84a0; }
+  .detail .foot { margin-top: auto; padding-top: 12px; border-top: 1px solid #2a2437; }
+  .detail .why { margin-top: 8px; padding: 9px 12px; border-radius: 8px; font-size: 13px; background: #221d2d; color: #ffb3a8; }
+  .detail .why.ok { color: #bff3ff; border: 1px solid #7fe9ff; }
+  .detail .why.max { color: #f0d48a; }
+  #atlas .tab.sel { border-color: #f0d48a; color: #f0d48a; }
+  #atlas svg.sheet { flex: none; border-radius: 10px; max-width: calc(96vw - 320px); height: auto; }
+  #atlas .ground { fill: #1d1a14; }
+  #atlas .down .ground { fill: #14121c; }
+  #atlas .river { fill: none; stroke: #2f5f78; stroke-width: 16; stroke-linecap: round; opacity: .75; }
+  #atlas .ridge { fill: none; stroke: #4a4436; stroke-width: 2.5; stroke-linejoin: round; }
+  #atlas .down .ridge { stroke: #3a3350; }
+  #atlas .woods { fill: #2c4a30; }
+  #atlas .divide { stroke: #3a3350; stroke-width: 2; stroke-dasharray: 3 7; }
+  #atlas .region { fill: #5a4f6e; font-size: 26px; letter-spacing: 12px; text-anchor: middle; }
+  #atlas .route { stroke: #2e2a22; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+  #atlas .route.known { stroke: #8a7a52; }
+  #atlas .place { cursor: pointer; outline: none; }
+  #atlas .place .hit { fill: transparent; }
+  #atlas .place .icon { fill: #6b6456; stroke: #0d0b08; stroke-width: 1.5; stroke-linejoin: round; }
+  #atlas .place .hole { fill: #0d0b08; }
+  #atlas .place .name { fill: #a79d86; font-size: 13px; text-anchor: middle; paint-order: stroke; stroke: #0d0b08; stroke-width: 3px; }
+  #atlas .place .num { fill: #0d0b08; font-size: 11px; font-weight: bold; text-anchor: middle; paint-order: stroke; stroke: #f0d48a; stroke-width: 7px; stroke-linejoin: round; }
+  #atlas .place.far { opacity: .32; }
+  #atlas .place.far .num { display: none; }
+  #atlas .place.open .icon, #atlas .place.next .icon { fill: #e8e4f0; }
+  #atlas .place.done .icon { fill: #f0d48a; }
+  #atlas .place.done .name, #atlas .place.next .name { fill: #f0e6c8; }
+  #atlas .place.focus .icon { stroke: #7fe9ff; stroke-width: 2.5; }
+  #atlas .place.focus .name { fill: #bff3ff; }
+  #atlas .pulse { fill: none; stroke: #7fe9ff; stroke-width: 2; animation: apulse 1.6s ease-out infinite; }
+  @keyframes apulse { from { r: 12px; opacity: 1; } to { r: 30px; opacity: 0; } }
+  #atlas .compass { fill: #6f6880; font-size: 13px; text-anchor: middle; }
+  #atlas .veil { fill: rgba(10, 8, 14, .9); }
+  #atlas .veiltext { fill: #9a90ad; font-size: 22px; text-anchor: middle; letter-spacing: 3px; }
+  #atlas .veilsub { fill: #6f6880; font-size: 14px; text-anchor: middle; }
+  .stagebox { margin-top: 10px; padding: 12px; border-radius: 8px; background: #1b1724; border: 1px solid #332c40; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .stagebox b { font-weight: normal; color: #f0d48a; font-size: 15px; margin-bottom: 4px; }
+  .stagebox .done { color: #7dffa0; }
+  .detail .go { margin-top: 10px; padding: 10px; font-family: inherit; font-size: 15px; letter-spacing: 4px; background: #3a2f14; color: #f0d48a; border: 1px solid #f0d48a; border-radius: 8px; cursor: pointer; }
+  .detail .go:hover:enabled { background: #55431a; }
+  .detail .go:disabled { opacity: .4; cursor: default; }
   #levelup, #result { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
     background: rgba(7, 6, 10, .62); }
   #levelup .lv-title { font-size: 26px; color: #bff3ff; letter-spacing: 4px; margin-bottom: 22px; text-shadow: 0 0 18px #1c6a8a; }
@@ -82,6 +161,8 @@
 <div id="hub"></div>
 <div id="levelup"><div class="lv-title">레벨 업 · 하나를 고른다</div><div class="cards"></div><button class="reroll"></button></div>
 <div id="result"></div>
+<div id="tree"></div>
+<div id="atlas"></div>
 <div id="join">
   <div class="box">
     <h1>LEGEND</h1>
@@ -94,7 +175,7 @@
     </div>
     <div class="keys">
       <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 &nbsp;·&nbsp; 무공은 저절로 나간다 &nbsp;·&nbsp; <kbd>Space</kbd> 보법(회피)<br>
-      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 레벨업 선택 &nbsp;·&nbsp; <kbd>R</kbd> 다시 뽑기 &nbsp;·&nbsp; <kbd>I</kbd> 가방 · 능력치 &nbsp;·&nbsp; <kbd>M</kbd> 출정 창<br>
+      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 레벨업 선택 &nbsp;·&nbsp; <kbd>R</kbd> 다시 뽑기 &nbsp;·&nbsp; <kbd>I</kbd> 가방 · 능력치 &nbsp;·&nbsp; <kbd>K</kbd> 경지 &nbsp;·&nbsp; <kbd>M</kbd> 지도<br>
       같은 이름과 역할로 들어오면 키운 인물이 이어진다
     </div>
     <div id="msg"></div>

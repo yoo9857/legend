@@ -68,6 +68,14 @@ export class GameClient {
     this.send({ t: 'pick', i });
   }
 
+  learn(node: string): void {
+    this.send({ t: 'learn', node });
+  }
+
+  resetTree(): void {
+    this.send({ t: 'reset' });
+  }
+
   reroll(): void {
     this.send({ t: 'reroll' });
   }

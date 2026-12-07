@@ -1,6 +1,7 @@
 import { MONSTERS, rollItem } from '../data/content.ts';
 import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../data/saga.ts';
 import type { RunMods } from '../data/saga.ts';
+import { SECOND_WEAPON, treeMods } from '../data/tree.ts';
 import { isWall, moveCircle } from './map.ts';
 import type { ClassId, Drop, Monster, Player, Vec } from './types.ts';
 import { BAG_MAX, PICK_TIMEOUT, PLAYER_R, dist, gainExp, hitMonster, hitPlayer, loadFloor, recompute, spawnMonster, spawnProjectile, stepProjectile } from './world.ts';
@@ -31,7 +32,10 @@ export function unlockedStage(w: World): number {
 }
 
 export function initRun(p: Player): void {
-  p.run = { level: 1, exp: 0, weapons: [{ id: STARTER[p.cls], lv: 1, cd: 0.6 }], passives: {}, choices: [], queued: 0, rerolls: REROLLS, gold: 0, kills: 0, dash: 0, invuln: 1.5 };
+  const tree = treeMods(p.tree);
+  const weapons = [{ id: STARTER[p.cls], lv: Math.min(WEAPON_MAX, 1 + tree.startLv), cd: 0.6 }];
+  if (tree.second > 0) weapons.push({ id: SECOND_WEAPON[p.cls], lv: 1, cd: 1 });
+  p.run = { level: 1, exp: 0, weapons, passives: {}, choices: [], queued: 0, rerolls: REROLLS + tree.rerolls, tree, revives: tree.revives, gold: 0, kills: 0, dash: 0, invuln: 1.5 };
   p.alive = true;
 }
 
@@ -99,7 +103,7 @@ function rollChoices(w: World, p: Player): void {
     if (def.evolved || r.weapons.some((ws) => ws.id === def.evolve?.to)) continue;
     const own = r.weapons.find((ws) => ws.id === id);
     if (own && own.lv >= WEAPON_MAX && def.evolve && r.passives[def.evolve.with]) r.choices.push('e:' + id);
-    else if (own ? own.lv < WEAPON_MAX : r.weapons.length < WEAPON_SLOTS) opts.push({ id: 'w:' + id, weight: own ? 3 : def.path === path ? 2 : 1 });
+    else if (own ? own.lv < WEAPON_MAX : r.weapons.length < WEAPON_SLOTS + r.tree.slots) opts.push({ id: 'w:' + id, weight: own ? 3 : def.path === path ? 2 : 1 });
   }
   const owned = Object.keys(r.passives).length;
   for (const id of Object.keys(PASSIVES)) {
@@ -121,7 +125,7 @@ function gainRunExp(w: World, amount: number): void {
   for (const p of w.players.values()) {
     const r = p.run;
     if (!r) continue;
-    r.exp += amount * runMods(r.passives).exp;
+    r.exp += amount * runMods(r).exp;
     while (r.exp >= runNeed(r.level)) {
       r.exp -= runNeed(r.level);
       r.level++;
@@ -199,7 +203,7 @@ export function orbPositions(w: World, p: Player): Vec[] {
   const ws = p.alive ? p.run?.weapons.find((o) => WEAPONS[o.id].kind === 'orbit') : undefined;
   if (!ws || !p.run || !w.run) return [];
   const s = weaponStat(ws.id, ws.lv);
-  const radius = s.range * runMods(p.run.passives).area;
+  const radius = s.range * runMods(p.run).area;
   const out: Vec[] = [];
   for (let i = 0; i < s.count; i++) {
     const a = w.run.time * s.speed + (i * Math.PI * 2) / s.count;
@@ -299,7 +303,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
     }
     return;
   }
-  const mods = runMods(r.passives);
+  const mods = runMods(r);
   r.invuln = Math.max(0, r.invuln - dt);
   r.dash = Math.max(0, r.dash - dt);
   p.cd[2] = r.dash;
@@ -314,7 +318,7 @@ function stepRunPlayer(w: World, p: Player, dt: number): void {
   }
 
   if (inp.skill === 2 && r.dash <= 0) {
-    r.dash = DASH_CD;
+    r.dash = DASH_CD - r.tree.dashCd;
     r.invuln = Math.max(r.invuln, 0.5);
     const dir = { ...p.facing };
     const hit = new Set<number>();
@@ -585,7 +589,7 @@ function stepRunDrops(w: World, dt: number): void {
       }
     }
     if (!near || !near.run) continue;
-    const pull = 2.4 * runMods(near.run.passives).magnet;
+    const pull = 2.4 * runMods(near.run).magnet;
     if (best > pull) continue;
     if (best > 0.7) {
       const k = Math.min(best, 14 * dt) / best;
@@ -595,8 +599,9 @@ function stepRunDrops(w: World, dt: number): void {
     }
     if (dr.kind === 'exp') gainRunExp(w, dr.amount);
     else if (dr.kind === 'gold') {
-      near.gold += dr.amount;
-      near.run.gold += dr.amount;
+      const amount = Math.round(dr.amount * (1 + near.run.tree.gold));
+      near.gold += amount;
+      near.run.gold += amount;
     } else if (dr.kind === 'potion') near.hp = Math.min(near.maxHp, near.hp + near.maxHp * 0.3);
     else if (dr.item) {
       if (near.bag.length >= BAG_MAX) continue;

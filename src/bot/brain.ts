@@ -1,10 +1,12 @@
 import { CLASSES, MONSTERS, itemScore } from '../data/content.ts';
 import { WEAPONS } from '../data/saga.ts';
+import { learnBlock } from '../data/tree.ts';
 import type { GameClient } from '../net/client.ts';
 import { findPath, lineOfSight } from '../sim/map.ts';
 import type { Input, Vec } from '../sim/types.ts';
 import { BAG_MAX } from '../sim/world.ts';
 
+const TREE_ORDER = ['gam', 'c2', 'b2', 'a2', 'c3', 'b3', 'a3', 'c4', 's2', 'a4', 's1', 'seal', 'b4', 'd2', 'd3', 'd4'];
 const IDLE: Input = { mx: 0, my: 0, ax: 0, ay: 0, attack: false, skill: 0 };
 const memory = new WeakMap<GameClient, { target: number }>();
 const picked = new WeakMap<GameClient, string>();
@@ -88,6 +90,10 @@ export function botThink(c: GameClient): Input {
 
   if (s.run) return runThink(c, me);
   if (s.saga) {
+    if (you.points > 0) {
+      const next = TREE_ORDER.find((id) => learnBlock(id, you.tree, you.points, you.cleared, false) === '');
+      if (next) c.learn(next);
+    }
     if (you.gold >= you.forge && you.bag.length < BAG_MAX - 2) c.forge();
     else if (you.bag.length >= BAG_MAX - 2) c.sell(you.bag[0].id);
     return IDLE;

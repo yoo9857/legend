@@ -149,19 +149,22 @@ export const PASSIVES: Record<string, PassiveDef> = {
 
 export type RunMods = { dmg: number; cd: number; area: number; speed: number; hp: number; regen: number; armor: number; magnet: number; crit: number; exp: number };
 
-export function runMods(passives: Record<string, number>): RunMods {
-  const l = (k: string) => passives[k] ?? 0;
+export type RunBonus = { dmg: number; hp: number; crit: number; cd: number; area: number; armor: number; regen: number; magnet: number; exp: number };
+
+export function runMods(run: { passives: Record<string, number>; tree: RunBonus }): RunMods {
+  const l = (k: string) => run.passives[k] ?? 0;
+  const t = run.tree;
   return {
-    dmg: 1 + 0.12 * l('might'),
-    cd: Math.pow(0.93, l('haste')),
-    area: 1 + 0.1 * l('area'),
+    dmg: (1 + 0.12 * l('might')) * (1 + t.dmg),
+    cd: Math.pow(0.93, l('haste')) * (1 - t.cd),
+    area: (1 + 0.1 * l('area')) * (1 + t.area),
     speed: 1 + 0.07 * l('speed'),
-    hp: 1 + 0.15 * l('vigor'),
-    regen: 0.0025 * l('vigor'),
-    armor: 1 - 0.07 * l('armor'),
-    magnet: 1 + 0.35 * l('magnet'),
-    crit: 0.07 * l('crit'),
-    exp: 1 + 0.1 * l('exp'),
+    hp: (1 + 0.15 * l('vigor')) * (1 + t.hp),
+    regen: 0.0025 * l('vigor') + t.regen,
+    armor: (1 - 0.07 * l('armor')) * (1 - t.armor),
+    magnet: (1 + 0.35 * l('magnet')) * (1 + t.magnet),
+    crit: 0.07 * l('crit') + t.crit,
+    exp: (1 + 0.1 * l('exp')) * (1 + t.exp),
   };
 }
 

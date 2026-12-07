@@ -1,6 +1,7 @@
 import { CLASSES, MONSTERS, SKILLS, itemScore } from '../data/content.ts';
 import { PASSIVES, STAGES, STAGE_COUNT, WEAPONS, describeChoice } from '../data/saga.ts';
 import { sellPrice } from '../sim/world.ts';
+import { createOverlays } from './overlays.ts';
 import type { ActionDef } from '../data/content.ts';
 import { botThink } from '../bot/brain.ts';
 import { GameClient } from '../net/client.ts';
@@ -52,7 +53,8 @@ let toast = { text: '', born: -1e9 };
 let lastCd = [0, 0, 0];
 let bagOpen = false;
 let bagKey = '';
-let hubOpen = true;
+const hubOpen = true;
+const overlays = createOverlays({ client: () => client, snap: () => curr?.snap });
 let hubKey = '';
 let levelKey = '';
 let pickedKey = '';
@@ -181,6 +183,7 @@ function onSnapshot(snap: Snapshot, events: GameEvent[]): void {
   if (bagOpen) renderBag();
   renderHub(snap);
   renderLevelUp();
+  overlays.render();
 }
 
 function node(tag: string, text: string, cls: string, parent: HTMLElement): HTMLElement {
@@ -197,7 +200,7 @@ function renderHub(snap: Snapshot): void {
   hubBox.style.display = show ? 'block' : 'none';
   if (!show || !you) return;
   const unlocked = Math.min(STAGE_COUNT, Math.max(...snap.players.map((p) => p.cleared)) + 1);
-  const key = JSON.stringify([unlocked, you.cleared, you.gold, you.forge, you.bag.length]);
+  const key = JSON.stringify([unlocked, you.cleared, you.gold, you.forge, you.bag.length, you.points]);
   if (key === hubKey) return;
   hubKey = key;
   hubBox.textContent = '';
@@ -218,7 +221,11 @@ function renderHub(snap: Snapshot): void {
   const forge = node('button', `장비 벼리기 — 금화 ${you.forge}`, 'stage', hubBox) as HTMLButtonElement;
   forge.disabled = you.gold < you.forge;
   forge.addEventListener('click', () => client?.forge());
-  node('div', 'M 창 여닫기 · I 가방과 능력치 · 판에서 얻은 수련 경험, 금화, 장비는 남는다', 'dim', hubBox);
+  node('h3', '성장', '', hubBox);
+  const treeBtn = node('button', `경지 (K) — 수련점 ${you.points}`, 'stage' + (you.points > 0 ? ' glow' : ''), hubBox);
+  treeBtn.addEventListener('click', () => overlays.toggleTree());
+  node('button', '지도 (M)', 'stage', hubBox).addEventListener('click', () => overlays.toggleMap());
+  node('div', 'I 가방과 능력치 · 판에서 얻은 수련 경험, 금화, 장비는 남는다', 'dim', hubBox);
 }
 
 function renderLevelUp(): void {
@@ -306,10 +313,9 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Digit3' || e.code === 'Numpad3') pick(2);
     if (e.code === 'KeyR') reroll();
     if (e.code === 'Enter' || e.code === 'NumpadEnter') resultBox.style.display = 'none';
-    if (e.code === 'KeyM') {
-      hubOpen = !hubOpen;
-      hubKey = '';
-    }
+    if (e.code === 'KeyM') overlays.toggleMap();
+    if (e.code === 'KeyK') overlays.toggleTree();
+    if (e.code === 'Escape') overlays.close();
     if (e.code === 'KeyH' && curr?.snap.run) {
       if (now - leaveAsked < 2500) client.leave();
       else toast = { text: '판을 접으려면 H 를 한 번 더 (버틴 만큼만 받는다)', born: now };
@@ -872,6 +878,7 @@ function drawSagaHud(now: number, snap: Snapshot, W: number, H: number): void {
   if (!run || !mine) {
     text('서관진 · 거점', W / 2, 30, 18, '#f0d48a', 'center');
     text(you.cleared >= STAGE_COUNT ? '열 편을 모두 넘겼다. 어느 편이든 다시 나설 수 있다' : `왼쪽 창에서 편을 골라 나선다 · 다음은 ${Math.min(STAGE_COUNT, you.cleared + 1)}편`, W / 2, 52, 13, '#cfc8dd', 'center');
+    if (you.points > 0) text(`쓰지 않은 수련점 ${you.points} · K 로 경지를 연다`, W / 2, 74, 13, '#7fe9ff', 'center');
     return;
   }
   const st = STAGES[run.stage];

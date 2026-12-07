@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { botThink } from '../src/bot/brain.ts';
 import { MONSTERS } from '../src/data/content.ts';
-import { PASSIVES, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runNeed, weaponStat } from '../src/data/saga.ts';
+import { PASSIVES, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runMods, runNeed, weaponStat } from '../src/data/saga.ts';
+import { SEAL_GATE, TIER_NAMES, TREE, treeEarned, treeMods, treeSpent } from '../src/data/tree.ts';
 import { GameClient } from '../src/net/client.ts';
 import { DT, parseClientMsg } from '../src/net/protocol.ts';
 import { GameServer } from '../src/net/server.ts';
@@ -11,7 +12,7 @@ import { loopbackPair } from '../src/net/transport.ts';
 import { buildFloorMap, findPath, isWall } from '../src/sim/map.ts';
 import { pickUpgrade, rerollChoices, startStage, unlockedStage } from '../src/sim/run.ts';
 import type { GameEvent } from '../src/sim/types.ts';
-import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, sellItem, snapshot, step } from '../src/sim/world.ts';
+import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, hitPlayer, learnNode, resetTree, sellItem, snapshot, step, treePoints } from '../src/sim/world.ts';
 
 const results = (events: GameEvent[]) => events.filter((e) => e.e === 'result') as Extract<GameEvent, { e: 'result' }>[];
 
@@ -304,4 +305,102 @@ test('온라인 흐름: 봇이 1편을 넘기고, 다시 접속하면 키운 인
   again.accept(a3);
   new GameClient(b3).join('봇', 'archer');
   assert.equal([...again.world.players.values()][1].cleared, 0);
+});
+
+test('경지: 나무의 모든 마디는 아래 층에서 이어지고, 수련점으로는 다 찍지 못한다', () => {
+  const ids = Object.keys(TREE);
+  assert.equal(new Set(ids.map((id) => TREE[id].name)).size, ids.length, '같은 이름의 마디');
+  assert.equal(new Set(ids.map((id) => `${TREE[id].tier}:${TREE[id].col}`)).size, ids.length, '같은 자리에 마디가 겹침');
+  for (const id of ids) {
+    const node = TREE[id];
+    assert.ok(node.tier >= 1 && node.tier < TIER_NAMES.length && node.max >= 1 && Object.keys(node.per).length > 0, id);
+    assert.equal(node.req.length === 0, node.tier === 1, `${id}: 뿌리만 앞 마디가 없다`);
+    for (const r of node.req) assert.ok(TREE[r] && TREE[r].tier === node.tier - 1, `${id} 의 앞 마디 ${r}`);
+  }
+  const all = Object.fromEntries(ids.map((id) => [id, TREE[id].max]));
+  assert.ok(treeSpent(all) > treeEarned(25, 10), '다 찍을 수 있으면 고를 것이 없다');
+  const full = treeMods(all);
+  assert.ok(full.cd < 0.5 && full.armor < 0.5, '재사용이나 받는 피해가 바닥까지 줄어듦');
+});
+
+test('경지: 수련점, 앞 마디, 관문을 지켜야 익혀지고, 판 안에서는 익히지 못한다', () => {
+  const w = createWorld(21, 0, true);
+  const p = addPlayer(w, 'hero', 'blade');
+  assert.equal(treePoints(p), 0);
+  assert.equal(learnNode(w, p.id, 'gam'), false, '수련점 없이 익힘');
+  p.level = 6;
+  assert.equal(treePoints(p), 5);
+  assert.equal(learnNode(w, p.id, 'a2'), false, '앞 마디 없이 익힘');
+  assert.equal(learnNode(w, p.id, 'nope'), false);
+  assert.equal(learnNode(w, p.id, 'gam'), true);
+  assert.equal(learnNode(w, p.id, 'b2'), true);
+  assert.equal(learnNode(w, p.id, 'b3'), true);
+  assert.equal(learnNode(w, p.id, 'b3'), false, '끝 단계를 넘겨 익힘');
+  assert.equal(treePoints(p), 2);
+  p.level = 40;
+  for (const id of ['b4', 's1']) assert.equal(learnNode(w, p.id, id), true);
+  assert.equal(learnNode(w, p.id, 'seal'), false, '관문을 넘지 않고 봉인경에 오름');
+  p.cleared = SEAL_GATE;
+  assert.equal(learnNode(w, p.id, 'seal'), true);
+  assert.equal(resetTree(w, p.id), true);
+  assert.deepEqual(p.tree, {});
+  assert.equal(treePoints(p), 39 + SEAL_GATE);
+  startStage(w, 1);
+  assert.equal(learnNode(w, p.id, 'gam'), false, '판 안에서 익힘');
+  assert.equal(resetTree(w, p.id), false);
+});
+
+test('경지: 익힌 것이 판에 그대로 나타난다', () => {
+  const w = createWorld(22, 0, true);
+  const plain = addPlayer(w, 'plain', 'archer');
+  const grown = addPlayer(w, 'grown', 'archer');
+  grown.tree = { gam: 3, b2: 2, b3: 1, b4: 2, c2: 3, c3: 1, c4: 1, s2: 1, s1: 1, seal: 1 };
+  startStage(w, 1);
+  const a = plain.run;
+  const b = grown.run;
+  assert.ok(a && b);
+  assert.deepEqual(a.weapons.map((ws) => [ws.id, ws.lv]), [['yuseong', 1]]);
+  assert.deepEqual(b.weapons.map((ws) => [ws.id, ws.lv]), [['yuseong', 3], ['sansi', 1]]);
+  assert.equal(b.rerolls, REROLLS + 2);
+  assert.ok(grown.maxHp > plain.maxHp * 1.2, '강골이 체력에 들지 않음');
+  assert.ok(runMods(b).dmg > runMods(a).dmg * 1.2);
+  assert.equal(b.revives, 1);
+  grown.hp = 1;
+  b.invuln = 0;
+  hitPlayer(w, grown, 9999, 1);
+  assert.equal(b.revives, 0);
+  assert.ok(grown.alive && grown.hp > 1, '기사회생이 듣지 않음');
+  b.invuln = 0;
+  hitPlayer(w, grown, 9999, 1);
+  assert.ok(!grown.alive, '기사회생이 두 번 들음');
+  b.weapons = ['yuseong', 'sansi', 'gwantong', 'dan'].map((id) => ({ id, lv: 1, cd: 9 }));
+  a.weapons = ['yuseong', 'sansi', 'gwantong', 'dan'].map((id) => ({ id, lv: WEAPON_MAX, cd: 9 }));
+  const id = w.nextId++;
+  w.drops.set(id, { id, pos: { ...plain.pos }, kind: 'exp', amount: runNeed(1) + 1 });
+  plain.hp = plain.maxHp;
+  step(w, DT);
+  assert.ok(!a.choices.some((c) => c.startsWith('w:')), '자리가 찼는데 새 무공이 나옴');
+  assert.ok(b.choices.length === 3);
+  const offers = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    b.rerolls = 1;
+    rerollChoices(w, grown.id);
+    for (const c of b.choices) offers.add(c);
+  }
+  assert.ok([...offers].some((c) => c.startsWith('w:') && !b.weapons.some((ws) => 'w:' + ws.id === c)), '봉인경을 올랐는데 다섯째 무공이 나오지 않음');
+});
+
+test('경지: 익힌 것은 저장되고, 번 것보다 많이 적힌 저장은 버린다', () => {
+  const w = createWorld(23, 0, true);
+  const p = addPlayer(w, 'hero', 'mystic');
+  p.level = 5;
+  learnNode(w, p.id, 'gam');
+  learnNode(w, p.id, 'c2');
+  const saved = exportProfile(p);
+  const again = addPlayer(createWorld(24, 0, true), 'hero', 'mystic', saved);
+  assert.deepEqual(again.tree, { gam: 1, c2: 1 });
+  const forged = addPlayer(createWorld(25, 0, true), 'cheat', 'mystic', { ...saved, tree: { gam: 3, a2: 3, a3: 3, bogus: 9 } });
+  assert.deepEqual(forged.tree, {});
+  const old = addPlayer(createWorld(26, 0, true), 'old', 'mystic', { ...saved, tree: undefined });
+  assert.deepEqual(old.tree, {});
 });

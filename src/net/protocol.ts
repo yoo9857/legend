@@ -1,4 +1,5 @@
 import { CLASSES } from '../data/content.ts';
+import { TREE } from '../data/tree.ts';
 import type { PrivateView, Snapshot } from '../sim/world.ts';
 import type { ClassId, GameEvent, Input, StatKey } from '../sim/types.ts';
 
@@ -16,6 +17,8 @@ export type ClientMsg =
   | { t: 'start'; stage: number }
   | { t: 'pick'; i: number }
   | { t: 'reroll' }
+  | { t: 'learn'; node: string }
+  | { t: 'reset' }
   | { t: 'forge' }
   | { t: 'sell'; item: number }
   | { t: 'leave' };
@@ -63,6 +66,10 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return { t: 'forge' };
     case 'reroll':
       return { t: 'reroll' };
+    case 'learn':
+      return typeof m.node === 'string' && Object.hasOwn(TREE, m.node) ? { t: 'learn', node: m.node } : null;
+    case 'reset':
+      return { t: 'reset' };
     case 'sell':
       return num(m.item) ? { t: 'sell', item: m.item } : null;
     case 'leave':

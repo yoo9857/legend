@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PASSIVE_MAX, PASSIVE_SLOTS, STAGES, STAGE_FLOOR, WEAPONS, WEAPON_MAX, WEAPON_SLOTS } from '../src/data/saga.ts';
+import { TREE, treeEarned, treeSpent } from '../src/data/tree.ts';
 import { PROTOCOL } from '../src/net/protocol.ts';
 import { GameServer } from '../src/net/server.ts';
 import { memoryStore } from '../src/net/store.ts';
@@ -19,7 +20,8 @@ function randomMessage(rng: Rng, seq: number): unknown {
   const r = rng.next();
   if (r < 0.8) return { t: 'input', seq, mx: dir(), my: dir(), ax: dir(), ay: dir(), attack: rng.chance(0.5), skill: rng.chance(0.9) ? rng.int(0, 2) : wild() };
   if (r < 0.88) return { t: 'pick', i: rng.chance(0.85) ? rng.int(0, 2) : wild() };
-  if (r < 0.9) return { t: 'reroll' };
+  if (r < 0.89) return { t: 'reroll' };
+  if (r < 0.9) return rng.chance(0.9) ? { t: 'learn', node: rng.pick([...Object.keys(TREE), 'nope', 7]) } : { t: 'reset' };
   if (r < 0.92) return { t: 'start', stage: rng.chance(0.85) ? rng.int(-1, 12) : wild() };
   if (r < 0.94) return { t: 'forge' };
   if (r < 0.96) return { t: rng.pick(['sell', 'equip']), item: rng.chance(0.8) ? rng.int(1, 400) : wild() };
@@ -51,13 +53,18 @@ function invariants(w: World, where: string): void {
     assert.ok(p.gold >= 0 && p.statPoints >= 0 && p.level >= 1 && p.speed < 12, `${where}: 금화 ${p.gold} 점수 ${p.statPoints} 속도 ${p.speed}`);
     assert.ok(p.bag.length <= BAG_MAX, `${where}: 가방 ${p.bag.length}`);
     assert.ok(p.cleared >= 0 && p.cleared <= 10);
+    assert.ok(treeSpent(p.tree) <= treeEarned(p.level, p.cleared), `${where}: 수련점을 번 것보다 많이 씀`);
+    for (const [id, rank] of Object.entries(p.tree)) {
+      assert.ok(TREE[id] && rank >= 1 && rank <= TREE[id].max, `${where}: 경지 ${id} ${rank}`);
+      assert.ok(TREE[id].req.length === 0 || TREE[id].req.some((q) => p.tree[q] > 0), `${where}: 앞 경지 없이 ${id}`);
+    }
     for (const it of [...p.bag, ...Object.values(p.equip)]) {
       assert.ok(!ids.has(it.id), `${where}: 물건 번호 ${it.id} 가 겹침`);
       ids.add(it.id);
     }
     assert.equal(!!p.run, !!w.run, `${where}: 판 상태가 일행과 어긋남`);
     if (p.run) {
-      assert.ok(p.run.weapons.length >= 1 && p.run.weapons.length <= WEAPON_SLOTS);
+      assert.ok(p.run.weapons.length >= 1 && p.run.weapons.length <= WEAPON_SLOTS + p.run.tree.slots);
       for (const ws of p.run.weapons) assert.ok(WEAPONS[ws.id] && ws.lv >= 1 && ws.lv <= (WEAPONS[ws.id].evolved ? 1 : WEAPON_MAX), `${where}: 무공 ${ws.id} ${ws.lv}단`);
       assert.equal(new Set(p.run.weapons.map((ws) => ws.id)).size, p.run.weapons.length, `${where}: 같은 무공이 둘`);
       assert.ok(Object.keys(p.run.passives).length <= PASSIVE_SLOTS);
@@ -95,6 +102,7 @@ test('퍼징: 마구잡이 조작과 메시지를 쏟아부어도 세계의 불�
     for (const p of server.world.players.values()) {
       p.cleared = rng.int(0, 10);
       p.gold = rng.int(0, 3000);
+      p.level = rng.int(1, 30);
     }
     let seq = 0;
     for (let t = 1; t <= 2600; t++) {

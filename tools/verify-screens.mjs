@@ -25,6 +25,8 @@ if (!browser) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const temp = mkdtempSync(join(tmpdir(), 'legend-verify-'));
 mkdirSync(OUT, { recursive: true });
+const grown = { level: 14, exp: 0, statPoints: 0, base: { might: 34, vigor: 34, mind: 2, agility: 17 }, gold: 500, equip: {}, bag: [], cleared: 6, tree: { gam: 3, a2: 2, b2: 2, b3: 1, c2: 1 } };
+writeFileSync(join(temp, 'profiles.json'), JSON.stringify({ '성장/blade': grown }));
 const game = spawn(process.execPath, [join(ROOT, 'src/play-main.ts')], { env: { ...process.env, PORT: String(PORT), LEGEND_SAVES: join(temp, 'profiles.json') }, stdio: 'ignore' });
 const chrome = spawn(browser, ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, '--window-size=1600,900', `--user-data-dir=${join(temp, 'profile')}`, '--mute-audio', 'about:blank'], { stdio: 'ignore' });
 const problems = [];
@@ -70,8 +72,8 @@ try {
 
   await send('Page.navigate', { url: base + '&auto=mystic' });
   await until('거점의 출정 창', () => shown('hub'), 20);
-  const openStages = await page(`document.querySelectorAll('#hub .stage:not(:disabled)').length`);
-  if (openStages !== 1) problems.push(`새 인물인데 열린 단추가 ${openStages}개 (1편 하나여야 한다. 화로는 금화가 없어 닫혀 있다)`);
+  const openStages = await page(`[...document.querySelectorAll('#hub .stage:not(:disabled) b')].filter((b) => b.textContent.includes('편')).length`);
+  if (openStages !== 1) problems.push(`새 인물인데 열린 편이 ${openStages}개 (1편 하나여야 한다)`);
   await shot('1-거점');
 
   await page(`document.querySelector('#hub .stage').click()`);
@@ -86,6 +88,50 @@ try {
     await page(`document.querySelector('#levelup .card').click()`);
     await sleep(1500);
     if (await shown('levelup')) problems.push('고른 뒤에도 선택지가 닫히지 않음');
+  }
+
+  await send('Page.navigate', { url: `http://localhost:${PORT}/?name=${encodeURIComponent('성장')}&auto=blade` });
+  await until('키운 인물의 거점', () => shown('hub'), 20);
+  const key = (code) => page(`dispatchEvent(new KeyboardEvent('keydown', { code: '${code}' }))`);
+  const points = () => page(`Number(document.querySelector('#tree .pts').textContent.replace(/[^0-9]/g, ''))`);
+  await key('KeyK');
+  await sleep(600);
+  if (!(await shown('tree'))) problems.push('K 를 눌러도 경지가 열리지 않음');
+  else {
+    const nodes = await page(`document.querySelectorAll('#tree .tnode').length`);
+    if (nodes !== 16) problems.push(`경지의 마디가 ${nodes}개`);
+    const before = await points();
+    if (before !== 10) problems.push(`수련점이 ${before} (레벨 14, 넘긴 편 6, 익힌 것 9 이면 10 이어야 한다)`);
+    await page(`document.querySelector('#tree .tnode.lock').click()`);
+    await sleep(500);
+    if ((await points()) !== before) problems.push('잠긴 마디가 익혀짐');
+    await page(`document.querySelector('#tree .tnode.open').click()`);
+    await sleep(700);
+    if ((await points()) !== before - 1) problems.push('열린 마디를 눌러도 수련점이 줄지 않음');
+    await shot('6-경지');
+  }
+  await key('KeyM');
+  await sleep(600);
+  if (await shown('tree')) problems.push('지도를 열었는데 경지가 닫히지 않음');
+  if (!(await shown('atlas'))) problems.push('M 을 눌러도 지도가 열리지 않음');
+  else {
+    const far = await page(`document.querySelectorAll('#atlas .place.far').length`);
+    const done = await page(`document.querySelectorAll('#atlas .place.done').length`);
+    const next = await page(`document.querySelectorAll('#atlas .place.next').length`);
+    if (done !== 6 || next !== 1 || far !== 1) problems.push(`땅 위 지도: 넘긴 땅 ${done}, 다음 땅 ${next}, 못 간 땅 ${far} (6, 1, 1 이어야 한다)`);
+    await shot('7-지도-땅-위');
+    await page(`document.querySelectorAll('#atlas .tab')[1].click()`);
+    await sleep(400);
+    if ((await page(`document.querySelectorAll('#atlas .veil').length`)) !== 1) problems.push('8편을 넘기지 않았는데 땅 아래가 보임');
+    await shot('8-지도-땅-아래');
+    await page(`document.querySelectorAll('#atlas .tab')[0].click()`);
+    await sleep(300);
+    await page(`document.querySelector('#atlas .place.next').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await sleep(300);
+    await page(`document.querySelector('#atlas .go').click()`);
+    await sleep(2500);
+    if (await shown('atlas')) problems.push('지도에서 나섰는데 지도가 닫히지 않음');
+    if (await shown('hub')) problems.push('지도에서 나섰는데 판이 열리지 않음');
   }
 
   await send('Page.navigate', { url: `${base}&auto=blade&demo&stage=${stage}` });

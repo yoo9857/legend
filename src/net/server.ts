@@ -1,6 +1,6 @@
 import { endRun, pickUpgrade, rerollChoices, startStage } from '../sim/run.ts';
 import type { Profile } from '../sim/types.ts';
-import { addPlayer, createWorld, equipItem, exportProfile, forgeItem, privateView, recallToVillage, removePlayer, sellItem, snapshot, spendStat, step } from '../sim/world.ts';
+import { addPlayer, createWorld, equipItem, exportProfile, forgeItem, learnNode, privateView, resetTree, recallToVillage, removePlayer, sellItem, snapshot, spendStat, step } from '../sim/world.ts';
 import type { World } from '../sim/world.ts';
 import { DT, MAX_PLAYERS, PROTOCOL, TICK_RATE, parseClientMsg } from './protocol.ts';
 import type { ServerMsg } from './protocol.ts';
@@ -83,6 +83,10 @@ export class GameServer {
       pickUpgrade(this.world, p.id, msg.i);
     } else if (msg.t === 'reroll') {
       rerollChoices(this.world, p.id);
+    } else if (msg.t === 'learn') {
+      if (learnNode(this.world, p.id, msg.node)) this.persist(client);
+    } else if (msg.t === 'reset') {
+      if (resetTree(this.world, p.id)) this.persist(client);
     } else if (msg.t === 'forge') {
       if (forgeItem(this.world, p.id)) this.persist(client);
     } else if (msg.t === 'sell') {

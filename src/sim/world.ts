@@ -5,6 +5,7 @@ import { buildFloorMap, findPath, isWall, lineOfSight, moveCircle, roomCenter } 
 import type { GameMap } from './map.ts';
 import type { ClassId, Drop, GameEvent, Input, Monster, Player, Profile, Projectile, Slot, StatKey, Vec } from './types.ts';
 import { STAGES, runMods, runNeed } from '../data/saga.ts';
+import { TREE, learnBlock, treeEarned, treeSpent } from '../data/tree.ts';
 import { abortRun, initRun, orbPositions, runKill, stepRun } from './run.ts';
 import type { Run } from './run.ts';
 
@@ -166,6 +167,7 @@ export function addPlayer(w: World, name: string, cls: ClassId, profile?: Profil
     bag: [],
     input: { ...NO_INPUT },
     cleared: 0,
+    tree: {},
   };
   if (profile) {
     p.level = profile.level;
@@ -174,6 +176,7 @@ export function addPlayer(w: World, name: string, cls: ClassId, profile?: Profil
     p.base = { ...profile.base };
     p.gold = profile.gold;
     p.cleared = profile.cleared;
+    p.tree = sanitizeTree(profile.tree ?? {}, profile.level, profile.cleared);
     for (const slot of Object.keys(profile.equip) as Slot[]) {
       const it = profile.equip[slot];
       if (it) p.equip[slot] = { ...it, id: w.nextId++ };
@@ -199,7 +202,29 @@ export function removePlayer(w: World, id: number): void {
 }
 
 export function exportProfile(p: Player): Profile {
-  return { level: p.level, exp: p.exp, statPoints: p.statPoints, base: { ...p.base }, gold: p.gold, equip: { ...p.equip }, bag: [...p.bag], cleared: p.cleared };
+  return { level: p.level, exp: p.exp, statPoints: p.statPoints, base: { ...p.base }, gold: p.gold, equip: { ...p.equip }, bag: [...p.bag], cleared: p.cleared, tree: { ...p.tree } };
+}
+
+function sanitizeTree(saved: Record<string, number>, level: number, cleared: number): Record<string, number> {
+  const tree: Record<string, number> = {};
+  for (const [id, rank] of Object.entries(saved)) if (TREE[id] && Number.isInteger(rank) && rank > 0) tree[id] = Math.min(rank, TREE[id].max);
+  return treeSpent(tree) <= treeEarned(level, cleared) ? tree : {};
+}
+
+export const treePoints = (p: Player) => treeEarned(p.level, p.cleared) - treeSpent(p.tree);
+
+export function learnNode(w: World, pid: number, id: string): boolean {
+  const p = w.players.get(pid);
+  if (!p || !TREE[id] || learnBlock(id, p.tree, treePoints(p), p.cleared, !!w.run) !== '') return false;
+  p.tree[id] = (p.tree[id] ?? 0) + 1;
+  return true;
+}
+
+export function resetTree(w: World, pid: number): boolean {
+  const p = w.players.get(pid);
+  if (!p || w.run || treeSpent(p.tree) === 0) return false;
+  p.tree = {};
+  return true;
 }
 
 export const forgeTier = (cleared: number) => Math.min(10, cleared + 1);
@@ -246,7 +271,7 @@ export function recompute(p: Player): void {
   p.speed = 4 + Math.min(2, s.agility * 0.03);
   p.crit = Math.min(0.5, 0.05 + s.agility * 0.005);
   if (p.run) {
-    const m = runMods(p.run.passives);
+    const m = runMods(p.run);
     p.maxHp = Math.round(p.maxHp * m.hp);
     p.speed *= m.speed;
     p.crit = Math.min(0.8, p.crit + m.crit);
@@ -404,10 +429,18 @@ export function hitPlayer(w: World, p: Player, atk: number, mult: number): void 
   if (p.run) {
     if (p.run.invuln > 0) return;
     p.run.invuln = 0.4;
-    amount = Math.max(1, Math.round(amount * runMods(p.run.passives).armor));
+    amount = Math.max(1, Math.round(amount * runMods(p.run).armor));
   }
   p.hp -= amount;
   w.events.push({ e: 'hit', target: p.id, amount, crit: false });
+  if (p.hp <= 0 && p.run && p.run.revives > 0) {
+    p.run.revives--;
+    p.run.invuln = 2;
+    p.hp = Math.round(p.maxHp * 0.5);
+    w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 3, c: 2 });
+    w.events.push({ e: 'heal', target: p.id, amount: p.hp });
+    return;
+  }
   if (p.hp <= 0) {
     p.hp = 0;
     p.alive = false;
@@ -707,6 +740,8 @@ export function privateView(p: Player) {
     equip: p.equip,
     bag: p.bag,
     cleared: p.cleared,
+    tree: p.tree,
+    points: treePoints(p),
     forge: forgeCost(p.cleared),
     run: p.run
       ? {
@@ -717,6 +752,7 @@ export function privateView(p: Player) {
           passives: p.run.passives,
           choices: p.run.choices,
           rerolls: p.run.rerolls,
+          revives: p.run.revives,
           gold: p.run.gold,
           kills: p.run.kills,
         }

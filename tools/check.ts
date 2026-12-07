@@ -6,6 +6,8 @@ import { basename, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MONSTERS } from '../src/data/content.ts';
 import { PASSIVES, STAGES, WEAPONS } from '../src/data/saga.ts';
+import { PLACES, REGION_LABELS } from '../src/data/atlas.ts';
+import { TIER_NAMES, TREE } from '../src/data/tree.ts';
 import { codeFiles, forbiddenComments, repoPath } from './comments.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -106,6 +108,10 @@ const checks: Record<string, Check> = {
       for (const [id, d] of Object.entries(MONSTERS)) if (!known(d.name)) bad.push(`요괴 ${id} "${d.name}"`);
       for (const [id, d] of Object.entries(WEAPONS)) if (!known(d.name)) bad.push(`무공 ${id} "${d.name}"`);
       for (const [id, d] of Object.entries(PASSIVES)) if (!known(d.name)) bad.push(`심법 ${id} "${d.name}"`);
+      for (const [id, d] of Object.entries(TREE)) if (!known(d.name)) bad.push(`경지 ${id} "${d.name}"`);
+      for (const name of TIER_NAMES.filter(Boolean)) if (!known(name)) bad.push(`경지의 층 "${name}"`);
+      for (const p of PLACES) if (!known(p.name)) bad.push(`지도의 땅 "${p.name}"`);
+      for (const r of REGION_LABELS) if (!noteNames.has(r.text)) bad.push(`지도의 갈래 "${r.text}"`);
       return bad;
     },
   },
