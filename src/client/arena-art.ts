@@ -209,7 +209,23 @@ export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena:
     const animated = 'brazier' + (frame || '');
     fire.key = arena.atlas.ARENA_SPRITES[animated] ? animated : 'brazier';
   }
-  return envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting, arena.atlas.ARENA_ROUND2?.overhang && occupants ? {keys:arena.atlas.ARENA_ROUND2.overhang,occupants} : undefined);
+  const sprites=envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting, arena.atlas.ARENA_ROUND2?.overhang && occupants ? {keys:arena.atlas.ARENA_ROUND2.overhang,occupants} : undefined);
+  const smoke=arena.atlas.ARENA_ROUND2?.smoke;
+  if (smoke) for (const [key,dx,dy,height] of smoke) {
+    for (const p of layout.props) {
+      if (p.key!==key) continue;
+      const x=sx(p.x+dx,p.y+dy), y=sy(p.x+dx,p.y+dy)-height*ISO_W*.60;
+      if(x < -80 || x > w+80 || y < -80 || y > h+80) continue;
+      sprites.sorted.push({depth:p.x+p.y+.04,draw:()=>{
+        for(let j=0;j<8;j++){
+          const t=(now/4200+j/8)%1;
+          const rx=x+27*t+4*Math.sin(j+t*8), ry=y-49*t;
+          shine(ctx,rx,ry,4.6+t*12,'rgba(194,186,160,'+(.20*(1-t))+')','transparent');
+        }
+      }});
+    }
+  }
+  return sprites;
 }
 
 let lighting: EnvLighting | undefined;
@@ -333,6 +349,12 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
     const mist = ctx.createLinearGradient(0,0,0,h);
     mist.addColorStop(0,'rgba('+(tint??'196,213,205')+',.105)');
     mist.addColorStop(.36,'rgba('+(tint??'196,213,205')+',.034)');
+    const band = arena.atlas.ARENA_ROUND2?.mistBand;
+    if (band) {
+      mist.addColorStop(band[0],'rgba('+(tint??'196,213,205')+',.04)');
+      mist.addColorStop((band[0]+band[1])*.5,'rgba('+(tint??'196,213,205')+','+band[2]+')');
+      mist.addColorStop(band[1],'rgba('+(tint??'196,213,205')+',.04)');
+    }
     mist.addColorStop(1,'rgba(196,213,205,0)');
     ctx.fillStyle=mist;
     ctx.fillRect(0,0,w,h);

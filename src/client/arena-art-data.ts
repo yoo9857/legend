@@ -879,22 +879,23 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
   "6": {
     "kit": "hamlet6",
     "environment": "outdoor",
-    "darkness": 0.23,
-    "playerRadius": 3.6,
-    "ambient": "103,122,125",
-    "playerColor": "255,215,153",
-    "fireColor": "255,165,85",
-    "fireRadius": 2.4,
+    "darkness": 0.24,
+    "playerRadius": 2.8,
+    "ambient": "58,68,60",
+    "playerColor": "224,221,190",
+    "fireColor": "218,169,102",
+    "fireRadius": 0,
     "density": 0.77,
     "obstacles": [
-      "stone_mound",
+      "jar_platform",
+      "field_wall",
       "mountain_pear",
-      "field_wall"
+      "stone_mound"
     ],
     "clusters": [
       [
         "fixed",
-        25.5,
+        27,
         0.5,
         [
           [
@@ -903,94 +904,88 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.85,
+        1.23,
         [
-          "stubble",
-          "stubble",
-          "fallen_tile"
+          "thatch_litter"
         ]
       ],
       [
         "fixed",
-        39.5,
+        20,
+        0.5,
+        [
+          [
+            "onggi_court",
+            0,
+            0
+          ]
+        ],
+        1.15,
+        []
+      ],
+      [
+        "fixed",
+        36,
+        0.5,
+        [
+          [
+            "ginseng_shed",
+            0,
+            0
+          ]
+        ],
+        1.2,
+        []
+      ],
+      [
+        "fixed",
+        42,
         0.5,
         [
           [
             "thatch_store",
             0,
             0
-          ],
-          [
-            "brazier",
-            1.7,
-            0
           ]
         ],
-        2,
-        [
-          "fallen_tile",
-          "stubble"
-        ]
+        1.2,
+        []
       ],
       [
-        "reserve",
-        21,
-        20,
+        "fixed",
+        52,
+        0.5,
         [
           [
-            "jar_platform",
+            "drying_yard",
             0,
             0
           ]
         ],
-        1.42,
-        [
-          "fallen_tile",
-          "stubble",
-          "shallow_furrows"
-        ]
+        1.2,
+        []
       ],
       [
         "reserve",
-        40,
-        25,
+        28,
+        23,
         [
           [
-            "mountain_pear",
+            "stone_well",
             0,
             0
           ]
         ],
-        2.35,
+        1.28,
         [
-          "ginseng_patch",
-          "ginseng_patch",
-          "stubble",
-          "shallow_furrows"
+          "trail_ruts",
+          "cooking_shards"
         ]
       ],
       [
         "reserve",
-        46,
-        47,
-        [
-          [
-            "field_wall",
-            0,
-            0
-          ]
-        ],
-        2,
-        [
-          "shallow_furrows",
-          "stubble",
-          "shallow_furrows"
-        ]
-      ],
-      [
-        "reserve",
-        16,
         44,
+        43,
         [
           [
             "abandoned_handcart",
@@ -998,10 +993,10 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
             0
           ]
         ],
-        1.42,
+        1.35,
         [
-          "fallen_tile",
-          "ginseng_patch"
+          "wicker_bundle",
+          "stubble"
         ]
       ]
     ]

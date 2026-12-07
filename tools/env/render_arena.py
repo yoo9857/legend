@@ -620,6 +620,66 @@ def kit_shape(record,materials,seed):
         shale('Fractured standing slab',pt(0,0,h*.43),(w*.47,d*.52,h*.69),seed,3,mat)
         for j in range(3):
             angular_wood('Mineral seam',pt(-w*.43,-d*.21,h*(.25+j*.18)),pt(w*.43,-d*.19,h*(.27+j*.18)),.013,highlight,5)
+    elif shape=='chimney':
+        for j in range(5):
+            formz=h*j/5
+            for side in (-1,1):
+                cube('Soot-dark stack masonry',pt(side*w*.29,0,formz+.085*h),(w*.42,d,.18*h),mat,a+.024*math.sin(j+side))
+                cube('Alternating chimney header',pt(0,side*d*.34,formz+.085*h),(w*.18,d*.42,.18*h),stone,a)
+        for side in (-1,1):
+            cube('Weathered flue cap',pt(side*w*.34,0,h),(w*.34,d*1.08,.10*h),stone,a)
+    elif shape in ('herbshade','drying_rack'):
+        for side in (-1,1):
+            for end in (-1,1):
+                angular_wood('Reed canopy tied support',pt(side*w*.41,end*d*.40,-.04),pt(side*w*.41,end*d*.37,h*(.78-.07*end)),.032,wood,7)
+        for j in range(7):
+            k=j/6
+            py=d*(k-.5)
+            zz=h*(.83-.23*k)
+            angular_wood('Reed weathered crosspiece',pt(-w*.49,py,zz),pt(w*.49,py,zz),.023,wood,7)
+            if shape=='drying_rack' and j%2==0:
+                for i in range(7):
+                    u=w*(i/7-.43)
+                    angular_wood('Suspended drying bundle',pt(u,py,zz),pt(u+.046,py+.045,zz-h*(.16+.08*math.sin(i))),.018,mat,6)
+        if shape=='herbshade':
+            for j in range(20):
+                u=w*(j/19-.5)
+                angular_wood('Thin shade reed',pt(u,-d*.46,h*.85),pt(u+.038,d*.49,h*.61),.010,mat,6)
+    elif shape=='ginseng':
+        berry=materials.get('berry',highlight)
+        strand('Low ginseng stem',[pt(0,0,0),pt(.015,0,h*.62),pt(.042,0,h*.97)],.007,mat)
+        for j in range(5):
+            q=j*math.tau/5+.18*seed
+            px,py=math.cos(q)*w*.49,math.sin(q)*d*.49
+            vs=[pt(.012,0,h*.67),pt(px*.51-py*.28,py*.58+px*.21,h*.75),pt(px,py,h*.88),pt(px*.52+py*.29,py*.58-px*.21,h*.75)]
+            mesh('Five leaf ginseng whorl',vs,[(0,1,2,3)],mat)
+        for i in range(3):
+            shale('Small red berry',pt(.048+.032*math.cos(i*2.1),.028*math.sin(i*2.1),h*(.91-i*.045)),(.017,.017,.019),i+seed,1,berry)
+    elif shape=='well':
+        for course in range(3):
+            for i in range(9):
+                th=(i+.5*(course%2))*math.tau/9
+                cx=w*.40*math.cos(th)
+                cy=d*.40*math.sin(th)
+                shale('Rough stone well ring',pt(cx,cy,h*(.10+.096*course)),(w*.14,d*.13,h*.062),i*3+course,2,stone)
+        if 'water' in materials:
+            slabcentre=pt(0,0,h*.12)
+            shale('Deep well water',slabcentre,(w*.38,d*.37,.026),43,2,materials['water'])
+        for k in (-1,1):
+            angular_wood('Well pulley support',pt(k*w*.35,0,0),pt(k*w*.35,0,h*.88),.035,wood,7)
+        angular_wood('Well cross shaft',pt(-w*.40,0,h*.80),pt(w*.40,0,h*.80),.034,wood,7)
+        strand('Water well draw cord',[pt(.036,0,h*.80),pt(.039,0,h*.33)],.008,highlight)
+    elif shape=='pear':
+        angular_wood('Gnarled pear trunk',pt(0,0,0),pt(.09,.04,h*.65),w*.09,wood,9)
+        for i in range(5):
+            phi=i*2.399
+            u,v=w*.38*math.cos(phi),d*.40*math.sin(phi)
+            z=h*(.76+.12*math.cos(phi*2))
+            angular_wood('Pear crown fork',pt(.04,0,h*.45),pt(u,v,z),w*.04,wood,7)
+            for j in range(3):
+                c=pt(u+(j-1)*w*.10,v+w*.07*math.sin(j+i),z+j*.05)
+                shale('Asymmetric pear canopy',c,(w*.23,d*.22,h*.15),i*7+j+seed,2,mat)
+                shale('Pear fruit',pt(u+(j-1)*w*.10,v-.12,z-h*.105),(.033,.031,.040),i+j,1,highlight)
     elif shape=='skeleton':
         for j in range(12):
             frac=j/11
@@ -832,6 +892,12 @@ def sculpt_edge(profile,ms,k,axis,low):
                 form('slab',u,-1.13,-.15,.94,.64,.25+j%3*.09,'rock',45-12*j,k+j)
                 if (k+j)%3:form('monolith',u+.35,-1.03,-.05,.28,.48,.52,'stone',11*j,j+k)
             return
+        if style=='drywall':
+            for j in range(4+k%2):
+                u=-3.49+j*1.48
+                form('slab',u,-.95,-.18,1.51,.82,.28+j%3*.15,'earth',-8+6*j,k+j)
+                if (j+k)%2:form('grass',u-.47,-.59,.02,.52,.58,.48,'reed',8*j,k+j)
+            return
         if style=='snow':
             for j in range(3+k%2):
                 u=-2.94+j*2.11+.31*math.sin(j+k)
@@ -928,6 +994,26 @@ def sculpt_edge(profile,ms,k,axis,low):
             hh=.71+.6*math.sin(j*1.3+k)**2
             form('slab',u,-1.26,.21,1.19,1.12,hh,'rock',7*j-13,j+k)
             if j%2:form('seal',u,-.60,.92,.18,.05,.24,'paper',13*math.sin(j+k),j+k)
+    elif style=='drywall':
+        if k==1 and along:
+            form('slab',.07,-1.52,-.35,8.20,1.42,.50,'earth',4,k)
+            form('hut',-1.68,-1.96,-.04,2.93,1.72,3.46,'clay',-22,k)
+            form('pear',2.56,-1.82,-.01,1.98,1.43,4.74,'leaf',21,k)
+            for j in range(4):
+                u=1.2+j*.71
+                form('slab',u,-.93,.04,.56,.42,.36,'stone',30-9*j,k+j)
+            return
+        count=len(profile['terraceSteps']) if axis==profile['terracedSide'] else 2
+        for j in range(count):
+            u=(j-.9)*.41
+            run=min(3.85,profile['terraceBands'][j]*.68)
+            rise=profile['terraceSteps'][count-1]-profile['terraceSteps'][j]
+            form('slab',u,-run,-.25,7.85-j*.36,1.24,.41+rise,'earth',-2*j,k)
+            for i in range(5):
+                t=-3.31+i*1.58
+                form('slab',t+u,-run+.54,rise-.08,1.43,.62,.36,'stone',13*math.sin(i+j+k),k*13+i+j)
+                if i%2:form('grass',t+u,-run-.35,rise+.13,.59,.31,.32,'reed',17*i,i+j)
+        if k%3==0:form('pear',2.18,-1.75,.09,1.77,1.35,2.48,'foliage',19,k+11)
     elif style=='snow':
         for j in range(3+k%3):
             u=-3.32+j*(6.64/(2+k%3))
@@ -1110,6 +1196,6 @@ ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=('
 if round2:
     atlas=root/'src'/'client'/'arena-atlases'/f'{kit}.ts'
     with atlas.open('a',encoding='utf-8',newline='\n') as f:
-        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift','splitWall','lightTints') if n in round2}
+        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift','splitWall','lightTints','smoke','mistBand') if n in round2}
         f.write('\nimport type { Round2Art } from "../arena-atlas.ts";\n\nexport const ARENA_ROUND2: Round2Art = '+json.dumps(client,separators=(',',':'))+';\n')
 print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)
