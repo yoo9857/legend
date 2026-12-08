@@ -356,6 +356,69 @@ def rooted_grove(api,cfg,materials,vertices,n,step,last,p):
     for (vs,fs),mat in zip(batches,leaves):
         mesh('Fine folded katsura foliage',vs,fs,mat,False)
 
+def fitted_split_stone(api,cfg,materials,rock,p):
+    from mathutils.bvhtree import BVHTree
+    g=cfg['splitStone']
+    side,at=g['side'],g['at']-.5
+    rng=random.Random(g['seed'])
+    mesh=api['mesh']
+    strand=api['strand']
+    def point(u,d,z):return Vector(p(side,at+u,d,z))
+    for sign,offset,h,width,skew in g['lips']:
+        across,levels=38,40
+        vs=[]
+        fs=[]
+        for j in range(levels):
+            t=j/(levels-1)
+            envelope=max(.085,(1-t**3.7)**.41)
+            for k in range(across):
+                a=math.tau*k/across
+                u,d=math.cos(a),math.sin(a)
+                sample=noise_vector(Vector((u*5.7+sign*12.5,d*4.2,t*8.8)))[0]
+                ridge=(1+.13*sample+.073*math.sin(a*8+t*3.9)+.054*math.cos(18*t+3*a))*(1-.11*t)
+                x=sign*offset+skew*t+u*width*.5*envelope*ridge+sign*.20*math.sin(t*6.2)
+                gap=.81-.25*t+.11*math.cos(14*t+sign)+.09*sample
+                x=sign*max(gap,x*sign)
+                y=.91+d*(1.62-.42*t)*envelope*ridge+.22*math.sin(1.35*a+t*9.7)
+                z=-cfg['embed']+h*t+.13*math.sin(t*22+6*a)*t*envelope
+                y=max(-.49 if z>.32 else -.65,y)
+                vs.append(point(x,y,z))
+                if j:
+                    a0=(j-1)*across+k
+                    a1=(j-1)*across+(k+1)%across
+                    fs.append((a0,a0+across,a1+across,a1))
+        fs.extend([tuple(range(across-1,-1,-1)),tuple(range(len(vs)-across,len(vs)))])
+        ob=mesh('Rooted shorn granite split face',vs,fs,rock[0],False)
+        for m in rock[1:]:ob.data.materials.append(m)
+        for face in ob.data.polygons:
+            row=face.index//across
+            col=face.index%across
+            if row in (6,19,29) and math.sin(col*.81+row*.1)>.08:
+                face.material_index=3
+        tree=BVHTree.FromPolygons(vs,fs)
+        for i,(xx,zz) in enumerate(((1.36,1.81),(1.52,2.14),(1.54,2.47),(1.68,2.77),(1.61,2.95))):
+            pts=[]
+            for j in range(6):
+                t=j/5
+                x=sign*(xx+.29*(t-.5)+.12*math.sin(t*4+i))
+                z=zz+.13*math.sin(t*3.7+i)+.15*(t-.50)*(-1)**i
+                hit,*_=tree.ray_cast(point(x,-4,z),Vector((0,1,0)),8)
+                if hit is not None:pts.append(hit+Vector((0,-.018,0)))
+            if len(pts)>1: strand('Worn mineral inlay at the cleft',pts,.015,materials['glyph'])
+    left,right,depth=g['ledge']
+    sill=[(left-.26,.18,-.30),(left,-.61,-.30),(right,-.60,-.30),(right+.58,.34,-.30),
+          (right+.22,1.36,-.30),(left-.32,1.43,-.30),(left-.31,.15,.40),(left,-.47,.48),
+          (.19,-.49,.69),(right,-.41,.55),(right+.32,.35,.33),(right,1.28,.49),(left-.11,1.32,.59)]
+    fs=[(5,4,3,2,1,0),(0,1,7,6),(1,2,9,8,7),(2,3,10,9),(3,4,11,10),(4,5,12,11),
+        (5,0,6,12),(6,7,8,12),(8,9,11,12),(9,10,11)]
+    mesh('Exposed gneiss tongue clamps the embedded blade',[point(x,y+depth*.2,z) for x,y,z in sill],fs,rock[0],False)
+    x,d,z,w,th,h,ang=g['blade']
+    api['kit_shape'](['sealed_relic',*point(x,d,z),w,th,h,ang,'silver'],materials,g['seed'])
+    floor_points=[g['mouth'],[-.07,-.42,.31],[.10,-.57,.15],[.07,-.55,-.03]]
+    strand('Main rupture meets the first joint of the floor', [point(*p0) for p0 in floor_points],.045,rock[2])
+    for x0,d0,z0 in [[-.73,-.52,.09],[.59,-.55,.1],[-1.39,-.21,.14],[1.49,-.34,.076]]:
+        api['shale']('Rooted spall',point(x0,d0,z0),(.35+rng.random()*.39,.23,.14),rng.randint(1,999),3,rock[3])
+
 def art(api,cfg,materials,raw):
     scene=api['scene']
     cam=api['cam']
@@ -393,6 +456,7 @@ def art(api,cfg,materials,raw):
     divide=cfg.get('division')
     veins=cfg.get('veins')
     grove=cfg.get('grove')
+    split_stone=cfg.get('splitStone')
     sand.color_ramp.elements[0].color=tuple(snow['rockTone'][0]) if snow else (.37,.29,.19,1)
     sand.color_ramp.elements[1].position=.78
     sand.color_ramp.elements[1].color=tuple(snow['rockTone'][1]) if snow else (1.22,1.03,.83,1)
@@ -538,6 +602,9 @@ def art(api,cfg,materials,raw):
                 crown=max(crown,knob+(fall['backCrown']-knob)*smooth(1-abs(u+.5-fall['at'])/fall['backReach']))
             if grove and side==grove['side']:
                 crown+=grove['rise']*smooth(1-abs(u+.5-grove['at'])/grove['crownReach'])
+            if split_stone and side==split_stone['side']:
+                gain,reach=split_stone['raise']
+                crown+=gain*smooth(1-abs(u+.5-split_stone['at'])/reach)
             c0,c1=cfg['cornerDepth'][side],cfg['cornerDepth'][(side+1)%4]
             shell=(c0+(c1-c0)*smooth(u/last))*(1-fade)+(cfg['nearDepth'] if near else 1)*fade
             shelf=.14*math.sin(u*.61+side)+.19*math.sin(u*1.73+side)+.08*math.sin(u*3.79)
@@ -562,6 +629,10 @@ def art(api,cfg,materials,raw):
                 if fall and side==fall['side'] and j<fall['face']:
                     du=abs(u+.5-fall['at'])
                     d+=fall['channel']*smooth(1-du/fall['half'])*math.sin(math.pi*level)
+                if split_stone and side==split_stone['side'] and j<=18:
+                    reach,deep=split_stone['channel']
+                    centre=u+.5-split_stone['at']+.14*math.sin(z*2.5)
+                    d+=deep*smooth(1-abs(centre)/reach)*smooth(1-z/(knob*.94))
                 if divide and j not in (0,len(rings)-1):
                     fault=abs(math.sin(u*1.6+level*7.0+side*.8))
                     older=abs(math.sin(u*.82+level*5.3+side*.52))
@@ -585,7 +656,9 @@ def art(api,cfg,materials,raw):
             k=f.index//step;i=f.index%step
             u=last*k/n
             wave=grain(side,u,1.3,5.7)
-            if divide:
+            if split_stone and side==split_stone['side'] and i<17 and abs(u+.5-split_stone['at'])<.50+.17*math.sin(i*.54):
+                f.material_index=2
+            elif divide:
                 e=smooth((xy(side,u)[0]-divide['at'])/divide['blend']+.5)
                 if e>.45 and i in cfg['strata'] and abs(math.sin(u*.75+i*.51))>.82 and wave>-.43:
                     f.material_index=4
@@ -608,6 +681,8 @@ def art(api,cfg,materials,raw):
                 shale('Embedded scree',p(side,t,d,.015),(rx,rx*rng.uniform(.49,.88),rng.uniform(.035,.12)),i*29+q,2,rock[(q+i)%len(rock)])
         if grove and side==grove['side']:
             rooted_grove(api,cfg,materials,verts,n,step,last,p)
+        if split_stone and side==split_stone['side']:
+            fitted_split_stone(api,cfg,materials,rock,p)
         if veins:
             nx,ny=offsets[side]
             vein_inlays(api,veins,materials,side,verts,n,step,last,(nx,-ny,0))

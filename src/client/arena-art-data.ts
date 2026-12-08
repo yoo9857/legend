@@ -482,20 +482,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
         0.5,
         [
           [
-            "split_stone",
-            0,
-            0
-          ]
-        ],
-        0,
-        []
-      ],
-      [
-        "fixed",
-        36,
-        0.5,
-        [
-          [
             "votive_rope",
             -4.5,
             0

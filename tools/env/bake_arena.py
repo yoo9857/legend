@@ -517,14 +517,15 @@ def landscape():
     choices=random.Random(45173)
     draws=[]
     depth=modern['edgeDepth']
+    across_jitter,depth_jitter,min_scale,max_scale=refined.get('backdropWander',[.23,.8,.89,1.15])
     for side in range(4):
         for row,(away,separation,scale) in enumerate(refined['backdropRows']):
             for lane in range(-separation,size+separation,separation):
-                across=lane+choices.uniform(-.23,.23)*separation
-                pad=away+choices.uniform(-.8,.8)
+                across=lane+choices.uniform(-across_jitter,across_jitter)*separation
+                pad=away+choices.uniform(-depth_jitter,depth_jitter)
                 x,y=[(across,-pad),(-pad,across),(across,size+pad),(size+pad,across)][side]
                 key=names[(row+side+int(lane/separation))%len(names)] if side<2 or refined.get('nearBackdropFade') else names[0]
-                draws.append((x+y,key,x,y,pad,scale*choices.uniform(.89,1.15),side>=2))
+                draws.append((x+y,key,x,y,pad,scale*choices.uniform(min_scale,max_scale),side>=2))
     for _,key,x,y,pad,scale,near in sorted(draws):
         stamp=art[key]
         iw,ih,px,py,_=meta[key]
@@ -583,6 +584,17 @@ def shadow_stamps():
 if refined:
     landscape()
     shadow_stamps()
+    fracture_fan=refined.get('fractureFan')
+    if fracture_fan:
+        sx,sy=fracture_fan['shift']
+        for seam in fracture_fan['seams']:
+            for (x,y,a),(u,v,b) in zip(seam,seam[1:]):
+                p,q=project(x,y),project(u,v)
+                w=max(1,round((a+b)*.5))
+                paired=(project(x+sx,y-sy),project(u+sx,v-sy))
+                draw.line(paired,fill=(*fracture_fan['light'],142),width=w+1)
+                draw.line((p,q),fill=(*fracture_fan['face'],228),width=w+1)
+                draw.line((p,q),fill=(*fracture_fan['dark'],216),width=max(1,w-1))
 talus=Image.open(out/(f'{kit}_'+(theme['wallFoot'].get('talus','joint_scree') if theme and theme.get('wallFoot') else 'wall_corner_outer')+'.png')).convert('RGBA')
 scree=[]
 for side in range(4):
