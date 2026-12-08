@@ -583,7 +583,7 @@ def shadow_stamps():
 if refined:
     landscape()
     shadow_stamps()
-talus=Image.open(out/(f'{kit}_'+('joint_scree' if theme and theme.get('wallFoot') else 'wall_corner_outer')+'.png')).convert('RGBA')
+talus=Image.open(out/(f'{kit}_'+(theme['wallFoot'].get('talus','joint_scree') if theme and theme.get('wallFoot') else 'wall_corner_outer')+'.png')).convert('RGBA')
 scree=[]
 for side in range(4):
     for i in range(int(size*3.8)):
@@ -665,7 +665,17 @@ if theme and theme['mode'] in ('dirt','moss','snow'):
             draw.line((u,v,u-r*.59,v-r*.65),fill=(*dye,rand.randint(25,93)),width=1)
 for cx,cy in keys:
     u,v=cx*chunk-minx,cy*chunk-miny
-    canvas.crop((u,v,u+chunk,v+chunk)).save(out/f'{kit}_ground_{cx}_{cy}.jpg',quality=94,subsampling=0)
+    image=canvas.crop((u,v,u+chunk,v+chunk))
+    if refined and refined.get('outerGrain'):
+        gain,coarse,fine=refined['outerGrain']
+        ex,ey=np.meshgrid(np.arange(chunk,dtype=np.float32)+cx*chunk-ox,np.arange(chunk,dtype=np.float32)+cy*chunk-oy)
+        wx,wy=ex/width+ey/height,ey/height-ex/width
+        outside=clip(-np.minimum.reduce([wx,wy,size-wx,size-wy])*.32)
+        if np.any(outside):
+            tooth=.8*noise(ex/coarse+31,ey/coarse+72,1)+.2*noise(ex/fine+88,ey/fine+42,1)
+            values=np.asarray(image,dtype=np.float32)
+            image=Image.fromarray(np.uint8(np.clip(values+(tooth*outside*gain)[:,:,None],0,255)))
+    image.save(out/f'{kit}_ground_{cx}_{cy}.jpg',quality=94,subsampling=0)
 
 u,v=np.meshgrid(np.linspace(-1,1,width*2),np.linspace(-1,1,height*2))
 falloff=np.hypot(u,v)

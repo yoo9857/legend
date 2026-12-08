@@ -376,7 +376,7 @@ export function arenaAir(ctx: CanvasRenderingContext2D, arena: Arena, w: number,
   const tint = arena.atlas.ARENA_ROUND2?.airTint;
   if (air === 'snow') {
     ctx.fillStyle = 'rgba(221,235,244,.45)';
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < (arena.atlas.ARENA_ROUND2?.snowFlakes ?? 45); i++) {
       const v = variation(i,17);
       const x = ((v % w) + now*(.011+(v%7)*.004)) % w;
       const y = (((v >>> 12) % h) + now*(.025+(v%5)*.007)) % h;
