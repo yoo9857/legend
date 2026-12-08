@@ -193,6 +193,58 @@ def divided_detail(api,cfg,materials,side,vertices,n,step,last,outward,tangent,p
         strand('Subtle cold seal inlay',[mark-tangent*.16,mark+up*.25,mark+tangent*.16,mark-up*.25,mark-tangent*.16],.019,glow)
 
 
+def vein_inlays(api,setting,materials,side,verts,n,step,last,outward):
+    paths=setting['sides'][side]
+    if not paths: return
+    outward=Vector(outward)
+    look=outward if side in (1,2) else -outward
+    edge,body,lit,shoulder=(materials[name] for name in setting['materials'])
+    strengths=setting['levels']
+    colors=[]
+    for level,intensity in enumerate(strengths):
+        m=lit.copy();m.name=f'Frosted mineral fracture {level}'
+        bs=m.node_tree.nodes.get('Principled BSDF')
+        bs.inputs['Emission Color'].default_value=(.038,.31,.63,1)
+        bs.inputs['Emission Strength'].default_value=intensity
+        bs.inputs['Roughness'].default_value=.68
+        colors.append(m)
+
+    def rock_face(u,z):
+        at=max(0,min(n-1e-5,u*n/last))
+        col=math.floor(at); mix=at-col
+        ring=[Vector(verts[col*step+i]).lerp(Vector(verts[(col+1)*step+i]),mix) for i in range(step)]
+        top=max(ring,key=lambda p:p.z)
+        z=min(z,top.z-.028)
+        matches=[a.lerp(b,(z-a.z)/(b.z-a.z)) for a,b in zip(ring,ring[1:]) if abs(a.z-b.z)>.0001 and min(a.z,b.z)<=z<=max(a.z,b.z)]
+        return max(matches,key=lambda p:p.dot(look)) if matches else top
+
+    stage=api['mesh']
+    for lane,(level,path) in enumerate(paths):
+        trace=[]
+        for (a,z,wa),(b,v,wb) in zip(path,path[1:]):
+            count=max(2,math.ceil(math.hypot(b-a,v-z)/setting['samples']))
+            for i in range(count):
+                t=i/count
+                u=a+(b-a)*t
+                h=z+(v-z)*t
+                j0,j1,j2=setting['jitter']
+                lift=math.sin(t*math.pi)*(j0*math.sin(u*j2+lane)+j1*math.sin(u*5.7+lane*.23))
+                trace.append((u,h+lift,wa+(wb-wa)*t))
+        trace.append(tuple(path[-1]))
+        for order,(alpha,m) in enumerate(((1.35,shoulder),(.92,edge),(.64,body),(.28,colors[level]))):
+            points=[]
+            for i,(u,z,w) in enumerate(trace):
+                a,b=trace[max(0,i-1)],trace[min(len(trace)-1,i+1)]
+                du,dz=b[0]-a[0],b[1]-a[1]
+                mag=max(.001,math.hypot(du,dz))
+                half=w*alpha*(.91+.13*math.sin(u*12.7+lane))
+                for sign in (-1,1):
+                    point=rock_face(u-sign*half*dz/mag,z+sign*half*du/mag)
+                    points.append(point+look*(setting['offset']+.006*order))
+            faces=[(i,i+1,i+3,i+2) for i in range(0,len(points)-2,2)]
+            stage('Cleavage inlay conforming to the connected wall face',points,faces,m,False)
+
+
 def art(api,cfg,materials,raw):
     scene=api['scene']
     cam=api['cam']
@@ -228,6 +280,7 @@ def art(api,cfg,materials,raw):
     snow=cfg.get('snow')
     fall=cfg.get('waterfall')
     divide=cfg.get('division')
+    veins=cfg.get('veins')
     sand.color_ramp.elements[0].color=tuple(snow['rockTone'][0]) if snow else (.37,.29,.19,1)
     sand.color_ramp.elements[1].position=.78
     sand.color_ramp.elements[1].color=tuple(snow['rockTone'][1]) if snow else (1.22,1.03,.83,1)
@@ -414,6 +467,9 @@ def art(api,cfg,materials,raw):
                 d=-cfg['toeDepth']-rng.uniform(.05,.78)
                 rx=rng.uniform(.09,.46)
                 shale('Embedded scree',p(side,t,d,.015),(rx,rx*rng.uniform(.49,.88),rng.uniform(.035,.12)),i*29+q,2,rock[(q+i)%len(rock)])
+        if veins:
+            nx,ny=offsets[side]
+            vein_inlays(api,veins,materials,side,verts,n,step,last,(nx,-ny,0))
         if divide:
             nx,ny=offsets[side]
             tx,ty=tangents[side]
@@ -436,7 +492,8 @@ def art(api,cfg,materials,raw):
             angles=[math.pi*j/gate['archBlocks'] for j in range(gate['archBlocks']+1)]
             door_outline=[(-half+.18,base_floor),(half-.18,base_floor),(half-.18,spring)]
             door_outline.extend(((half-.18)*math.cos(a),spring+(rise-.15)*math.sin(a)) for a in angles[1:])
-            bush('Sealed face',door_outline,inset-.01,inset+.29,materials['shadow'])
+            mineral=gate.get('mineral')
+            if not mineral: bush('Sealed face',door_outline,inset-.01,inset+.29,materials['shadow'])
             for sign in (-1,1):
                 foot=0
                 for h in gate['jambCourses']:
@@ -447,21 +504,30 @@ def art(api,cfg,materials,raw):
                 inside=[((half-.20)*math.cos(t),spring+(rise-.19)*math.sin(t)) for t in (a,b)]
                 outside=[((half+.59)*math.cos(t),spring+(rise+.57)*math.sin(t)) for t in (b,a)]
                 bush('Wedge lintel',inside+outside,edge-(.16 if j==len(angles)//2 else 0),inset+.35,rock[j%len(rock)])
-            for h in (.49,1.39,2.29,3.17):
-                for j in range(3):
-                    u=-half+.79+j*1.43+(.18 if h>2.0 else -.03)
-                    b=[(u-.63,h-.42),(u+.66,h-.43),(u+.65,h+.40),(u-.63,h+.42)]
-                    bush('Rough tooled door leaf',b,inset-.075,inset-.015,rock[1 if j%2 else 0])
-            for j,dx in enumerate((-.97,.34,1.12)):
-                head=2.24+j*.51
-                strand('Seal cord',[p(side,middle+x,inset-.12,z) for x,z in ((-1.74,head+.18),(dx-.60,head),(dx,head-.08),(1.69,head+.12))],.035,materials['rope'])
-                sign=(-1)**j
-                paper=[(dx-.15,head+.05),(dx+.15,head),(dx+.19*sign+.13,head-.82),(dx+.19*sign-.12,head-.89)]
-                bush('Ceremonial paper',paper,inset-.17,inset-.161,materials['paper'])
-                for k in range(3):
-                    z=head-.18-k*.17
-                    x=dx+sign*.036*k
-                    strand('Abstract seal ink',[p(side,middle+x+off,inset-.18,z+.04*math.sin(f*3.1)) for f,off in enumerate((-.08,.039,.082,.011))],.017,materials['seal_red'])
+            if mineral:
+                w,d,h,mount=mineral
+                o=p(side,middle,inset-mount,base_floor+.11)
+                tx,ty=tangents[side]
+                yaw=math.degrees(math.atan2(-ty,tx))
+                api['kit_shape'](['mineral_seal',*o,w,d,h,yaw,'stone'],materials,cfg['seed'])
+                sill=[(-half-.28,-.21),(half+.25,-.24),(half+.35,.16),(-half-.32,.11)]
+                bush('Bedrock dressed underneath the lock',sill,edge-.42,inset+.26,rock[1])
+            else:
+                for h in (.49,1.39,2.29,3.17):
+                    for j in range(3):
+                        u=-half+.79+j*1.43+(.18 if h>2.0 else -.03)
+                        b=[(u-.63,h-.42),(u+.66,h-.43),(u+.65,h+.40),(u-.63,h+.42)]
+                        bush('Rough tooled door leaf',b,inset-.075,inset-.015,rock[1 if j%2 else 0])
+                for j,dx in enumerate((-.97,.34,1.12)):
+                    head=2.24+j*.51
+                    strand('Seal cord',[p(side,middle+x,inset-.12,z) for x,z in ((-1.74,head+.18),(dx-.60,head),(dx,head-.08),(1.69,head+.12))],.035,materials['rope'])
+                    sign=(-1)**j
+                    paper=[(dx-.15,head+.05),(dx+.15,head),(dx+.19*sign+.13,head-.82),(dx+.19*sign-.12,head-.89)]
+                    bush('Ceremonial paper',paper,inset-.17,inset-.161,materials['paper'])
+                    for k in range(3):
+                        z=head-.18-k*.17
+                        x=dx+sign*.036*k
+                        strand('Abstract seal ink',[p(side,middle+x+off,inset-.18,z+.04*math.sin(f*3.1)) for f,off in enumerate((-.08,.039,.082,.011))],.017,materials['seal_red'])
             for j in range(3):
                 z=base_floor+.09*j
                 d=edge-.34+.20*j
@@ -496,6 +562,7 @@ def art(api,cfg,materials,raw):
         scene.render.filepath=str(raw/f'side{side}.png')
         bpy.ops.render.render(write_still=True)
         bpy.data.objects.remove(ob,do_unlink=True)
+        for lamp in [o for o in scene.objects if o.get('arena_sprite_light')]: bpy.data.objects.remove(lamp,do_unlink=True)
         stops=[min(last,j*cfg['span']) for j in range(math.ceil(last/cfg['span'])+1)]
         anchors=[]
         for u0,u1 in zip(stops,stops[1:]):

@@ -52,7 +52,7 @@ function arenaLayout(map: GameMap, arena: Arena): Layout {
   const { ARENA_SPRITES, CLIFF_SPAN, CLIFF_VARIANTS } = arena.atlas;
   const props: MapProp[] = [];
   const frontProps: MapProp[] = [];
-  const fires: MapProp[] = [];
+  const fires: MapProp[] = (arena.atlas.ARENA_ROUND2?.embeddedLights ?? []).map(([key,x,y]) => ({key,x,y}));
   const obstacles: Point[] = [];
   const bakedCasters = new Set<MapProp>();
   const add = (key: string, x: number, y: number, isBaked = false) => {

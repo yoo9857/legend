@@ -10,7 +10,7 @@ import * as frontier1 from './arena-atlases/frontier1.ts';
 import * as cave7 from './arena-atlases/cave7.ts';
 
 export type Round2Art = { flat?: string[]; flatStride?: number; bakedShadows?: boolean;
-    shadow?: [number, number, number]; ambient?: string; air?: string; airTint?: string; pulse?: [string, number, number]; lightKeys?: string[]; overhang?: string[]; wallFeature?: ["x" | "y", number][]; snowFlakes?: number;
+    shadow?: [number, number, number]; ambient?: string; air?: string; airTint?: string; pulse?: [string, number, number]; lightKeys?: string[]; overhang?: string[]; wallFeature?: ["x" | "y", number][]; snowFlakes?: number; embeddedLights?: [string, number, number][];
   spindrift?: boolean; splitWall?: number; lightTints?: Record<string,string>; smoke?: [string,number,number,number][]; wisps?: [number,number,number,number]; mistBand?: [number,number,number] };
 export type ArenaAtlas = typeof cave7 & { ARENA_BACKGROUND?: string; ARENA_AIR?: string; ARENA_ROUND2?: Round2Art; ARENA_GLOW?: typeof cave7.ARENA_GROUND };
 
