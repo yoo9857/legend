@@ -1455,34 +1455,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "fixed",
-        12.9,
-        0.5,
-        [
-          [
-            "western-seal",
-            0,
-            0
-          ]
-        ],
-        1.2,
-        []
-      ],
-      [
-        "fixed",
-        52.9,
-        0.5,
-        [
-          [
-            "eastern-crown",
-            0,
-            0
-          ]
-        ],
-        1.2,
-        []
-      ],
-      [
         "reserve",
         14,
         36,

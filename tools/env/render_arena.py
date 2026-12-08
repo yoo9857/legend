@@ -1516,7 +1516,15 @@ else:
     raise FileNotFoundError(kit_path)
 extent=round2.get('edgeDepth',10) if round2 else 4
 margin=math.ceil(extent*width/chunk) if round2 else 1
-chunks=[f'{x}_{y}' for y in range(-margin,math.ceil(size*height/chunk)+margin) for x in range(-margin,math.ceil(size*width/chunk)+margin) if abs((x+.5)*chunk-ox)/width+abs((y+.5)*chunk-oy-size*height/2)/height < size/2+extent+chunk/(2*width)+chunk/(2*height)]
+viewport=round2.get('groundViewport') if round2 else None
+if viewport: margin=max(margin,math.ceil(max(viewport)/(2*chunk))+1)
+def ground_visible(x,y):
+    dx=abs((x+.5)*chunk-ox)
+    dy=abs((y+.5)*chunk-oy-size*height/2)
+    if dx/width+dy/height<size/2+extent+chunk/(2*width)+chunk/(2*height): return True
+    if not viewport: return False
+    return max(0,dx-(viewport[0]+chunk)/2)/width+max(0,dy-(viewport[1]+chunk)/2)/height<=size/2
+chunks=[f'{x}_{y}' for y in range(-margin,math.ceil(size*height/chunk)+margin) for x in range(-margin,math.ceil(size*width/chunk)+margin) if ground_visible(x,y)]
 sprite_json=json.dumps(meta,separators=(',',':'))
 ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=(',',':'))
 (root/'src'/'client'/'arena-atlases'/f'{kit}.ts').write_text(f'export const ARENA_SPRITES: Record<string, [number, number, number, number, number]> = {sprite_json};\n\nexport const ARENA_GROUND = {ground_json};\n\nexport const CLIFF_SPAN = {cliff_span};\nexport const CLIFF_VARIANTS = {cliff_variants};\n',encoding='utf-8',newline='\n')
