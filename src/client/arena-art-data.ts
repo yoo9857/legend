@@ -305,20 +305,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "fixed",
-        36,
-        0.5,
-        [
-          [
-            "katsura",
-            0,
-            0
-          ]
-        ],
-        1.42,
-        []
-      ],
-      [
         "reserve",
         14,
         48,

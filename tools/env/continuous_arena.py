@@ -245,6 +245,117 @@ def vein_inlays(api,setting,materials,side,verts,n,step,last,outward):
             stage('Cleavage inlay conforming to the connected wall face',points,faces,m,False)
 
 
+def rooted_grove(api,cfg,materials,vertices,n,step,last,p):
+    g=cfg['grove']
+    side=g['side']
+    at=g['at']-.5
+    rng=random.Random(g['seed'])
+    mesh=api['mesh']
+    bark=[materials[k] for k in g['bark']]
+    leaves=[materials[k] for k in g['leaves']]
+    h=g['height']
+    spread=g['spread']
+    back=g['backRing']
+    def surface(u,j):
+        t=max(0,min(n,u*n/last))
+        a=min(n-1,int(t))
+        return Vector(vertices[a*step+j]).lerp(Vector(vertices[(a+1)*step+j]),t-a)
+    def sweep(name,knots,rad,band):
+        out=[]
+        radii=[]
+        for k in range(len(knots)-1):
+            before=knots[max(0,k-1)]
+            start,end=knots[k:k+2]
+            after=knots[min(k+2,len(knots)-1)]
+            for j in range(7):
+                t=j/7
+                out.append(.5*((2*start)+(-before+end)*t+(2*before-5*start+4*end-after)*t*t+(-before+3*start-3*end+after)*t*t*t))
+                radii.append(rad[k]*(1-t)+rad[k+1]*t)
+        out.append(knots[-1]);radii.append(rad[-1])
+        vs=[]
+        for k,(q,r) in enumerate(zip(out,radii)):
+            dz=(out[min(k+1,len(out)-1)]-out[max(0,k-1)]).normalized()
+            dx=dz.cross(Vector((0,1,0))).normalized()
+            dy=dz.cross(dx)
+            for j in range(band):
+                a=math.tau*j/band
+                scale=1+.13*math.cos(7*a+.08*k)+.08*math.sin(11*a-.12*k)+.051*math.cos(3*a+.17*k)
+                vs.append(q+r*scale*(math.cos(a)*dx+math.sin(a)*dy))
+        fs=[(k*band+j,k*band+(j+1)%band,(k+1)*band+(j+1)%band,(k+1)*band+j) for k in range(len(out)-1) for j in range(band)]
+        fs += [tuple(range(band-1,-1,-1)),tuple(range(len(vs)-band,len(vs)))]
+        ob=mesh(name,vs,fs,bark[0],True)
+        for m in bark[1:]:ob.data.materials.append(m)
+        for face in ob.data.polygons:
+            j=face.index%band
+            if j%7==1:face.material_index=2
+            elif j%4==0:face.material_index=1
+    root=surface(at,back)+Vector((0,.15,-.23))
+    def q(dx,dy,z):return root+Vector((dx,dy,z))
+    bole=[q(0,0,-.23),q(.22,-.15,1.12),q(-.25,.25,2.31),q(-.37,.14,3.72),q(.09,.22,5.16),q(-.39,.62,6.65),q(.29,.98,h)]
+    sweep('Fluted katsura heartwood',bole,[1.01,.85,.68,.55,.38,.24,.042],35)
+    for i,dx in enumerate(g['rootRuns']):
+        end=at+dx
+        r=.38+rng.random()*.22
+        sign=1 if dx>0 else -1
+        path=[q(dx*.105,-.10,.68)]
+        rs=[r]
+        for j in range(back,1,-1):
+            t=(back-j)/(back-2)
+            run=at+dx*(.19+.81*t)+sign*g['rootCurl']*math.sin(math.pi*t)*math.sin(t*6.7+i*.2)
+            width=r*(.82-.70*t)
+            q0=surface(run,j)
+            hit=q0+Vector((0,-width*.32,width*(.42 if j>=back-2 else .07)))
+            path.append(hit);rs.append(width)
+        path.append(Vector(p(side,end+(i%2-.5)*.49,-.67,-.035)));rs.append(.018)
+        sweep('Load bearing root over mossy ledges',path,rs,21)
+        start=back-7
+        twig=[]
+        ts=[]
+        for j in range(start,2,-1):
+            t=(start-j)/(start-3)
+            u=at+dx*(.19+.81*(back-j)/(back-2))+sign*(.28+.58*t)
+            width=r*(.29-.23*t)
+            twig.append(surface(u,j)+Vector((0,-.036-width*.32,.027)))
+            ts.append(width)
+        twig.insert(0,path[back-start+1]);ts.insert(0,r*.34)
+        sweep('Dividing root tucked into fractured stone',twig,ts,15)
+    crowns=[]
+    for i in range(9):
+        a=i*2.399
+        scale=(.47+.49*rng.random())*spread
+        x=math.cos(a)*scale
+        y=math.sin(a)*scale*.77
+        base=2+i%3
+        v=bole[base]
+        top=h*(.59+.33*rng.random())
+        distal=q(x,y,top)
+        elbow=v.lerp(distal,.58)+Vector((-.13,.12,-.48))
+        sweep('Recurving split bough', [v,elbow,distal,q(x*1.15,y*1.12,top+.62)],[.42-.045*(base-2),.26,.13,.044],22)
+        crowns.append((distal,.94))
+        for j in range(3):
+            angle=a+(j-1)*1.03
+            f=q(x+1.61*math.cos(angle),y+1.43*math.sin(angle),top+.96+(.68*rng.random()))
+            m=elbow.lerp(f,.66)+Vector((0,.1,-.29))
+            sweep('Twig taper merging into crown',[elbow,m,f],[.13,.083,.012],12)
+            crowns.append((f,.73))
+    crowns.append((bole[-1],1.12))
+    batches=[([],[]) for _ in leaves]
+    for i,(c,scale) in enumerate(crowns):
+        for j in range(88):
+            ang=j*2.399+.17*i
+            r=(j/87)**.56*scale
+            u=c+Vector((math.cos(ang)*r*1.66,math.sin(ang)*r*1.52,math.sin(j*1.23)*(.24+.51*r)-.44*r))
+            w=rng.uniform(.098,.255)
+            a=rng.random()*math.tau
+            vx=Vector((math.cos(a),math.sin(a),rng.uniform(-.55,.45)))*w
+            vy=Vector((-math.sin(a),math.cos(a),rng.uniform(-.72,.28)))*w
+            vs,fs=batches[(i+int(rng.random()*3.3))%len(leaves)]
+            o=len(vs)
+            vs.extend([u+dx*vx+dy*vy+Vector((0,0,zz*w)) for dx,dy,zz in ((0,-.21,.23),(-.45,-.52,.1),(-.83,-.28,.05),(-.77,.28,-.03),(0,1,-.31),(.77,.28,-.03),(.83,-.28,.05),(.45,-.52,.1),(0,.15,.21))])
+            fs.extend((o+8,o+k,o+(k+1)%8) for k in range(8))
+    for (vs,fs),mat in zip(batches,leaves):
+        mesh('Fine folded katsura foliage',vs,fs,mat,False)
+
 def art(api,cfg,materials,raw):
     scene=api['scene']
     cam=api['cam']
@@ -281,6 +392,7 @@ def art(api,cfg,materials,raw):
     fall=cfg.get('waterfall')
     divide=cfg.get('division')
     veins=cfg.get('veins')
+    grove=cfg.get('grove')
     sand.color_ramp.elements[0].color=tuple(snow['rockTone'][0]) if snow else (.37,.29,.19,1)
     sand.color_ramp.elements[1].position=.78
     sand.color_ramp.elements[1].color=tuple(snow['rockTone'][1]) if snow else (1.22,1.03,.83,1)
@@ -315,6 +427,31 @@ def art(api,cfg,materials,raw):
         links.new(mix.outputs[0],deposits.inputs[1])
         links.new(dust.outputs[0],deposits.inputs[2])
         links.new(deposits.outputs[0],bs.inputs['Base Color'])
+    if grove:
+        geo=nodes.new('ShaderNodeNewGeometry')
+        axis=nodes.new('ShaderNodeSeparateXYZ')
+        links.new(geo.outputs['Normal'],axis.inputs[0])
+        a,b,scale,amount=grove['moss']
+        moss=nodes.new('ShaderNodeTexNoise')
+        moss.inputs['Scale'].default_value=scale
+        moss.inputs['Detail'].default_value=4.2
+        links.new(co.outputs['Object'],moss.inputs['Vector'])
+        gain=nodes.new('ShaderNodeMath');gain.operation='MULTIPLY_ADD'
+        gain.inputs[1].default_value=amount
+        gain.inputs[2].default_value=-amount*.38
+        links.new(moss.outputs['Fac'],gain.inputs[0])
+        upness=nodes.new('ShaderNodeMath');upness.operation='ADD'
+        links.new(axis.outputs['Z'],upness.inputs[0]);links.new(gain.outputs[0],upness.inputs[1])
+        wet=nodes.new('ShaderNodeMapRange');wet.interpolation_type='SMOOTHERSTEP'
+        wet.inputs['From Min'].default_value=a;wet.inputs['From Max'].default_value=b
+        links.new(upness.outputs[0],wet.inputs['Value'])
+        fern=nodes.new('ShaderNodeValToRGB')
+        fern.color_ramp.elements[0].color=(.042,.069,.031,1)
+        fern.color_ramp.elements[1].color=(.245,.328,.093,1)
+        links.new(moss.outputs['Fac'],fern.inputs[0])
+        coat=nodes.new('ShaderNodeMixRGB')
+        links.new(wet.outputs[0],coat.inputs[0]);links.new(mix.outputs[0],coat.inputs[1]);links.new(fern.outputs[0],coat.inputs[2])
+        links.new(coat.outputs[0],bs.inputs['Base Color'])
     rock[0]=primary
     if divide:
         geo=nodes.new('ShaderNodeNewGeometry')
@@ -399,6 +536,8 @@ def art(api,cfg,materials,raw):
                 crown=max(crown,gate['backCrown']*smooth(1-abs(u+.5-gate['at'])/gate['backReach']))
             if fall and side==fall['side']:
                 crown=max(crown,knob+(fall['backCrown']-knob)*smooth(1-abs(u+.5-fall['at'])/fall['backReach']))
+            if grove and side==grove['side']:
+                crown+=grove['rise']*smooth(1-abs(u+.5-grove['at'])/grove['crownReach'])
             c0,c1=cfg['cornerDepth'][side],cfg['cornerDepth'][(side+1)%4]
             shell=(c0+(c1-c0)*smooth(u/last))*(1-fade)+(cfg['nearDepth'] if near else 1)*fade
             shelf=.14*math.sin(u*.61+side)+.19*math.sin(u*1.73+side)+.08*math.sin(u*3.79)
@@ -467,6 +606,8 @@ def art(api,cfg,materials,raw):
                 d=-cfg['toeDepth']-rng.uniform(.05,.78)
                 rx=rng.uniform(.09,.46)
                 shale('Embedded scree',p(side,t,d,.015),(rx,rx*rng.uniform(.49,.88),rng.uniform(.035,.12)),i*29+q,2,rock[(q+i)%len(rock)])
+        if grove and side==grove['side']:
+            rooted_grove(api,cfg,materials,verts,n,step,last,p)
         if veins:
             nx,ny=offsets[side]
             vein_inlays(api,veins,materials,side,verts,n,step,last,(nx,-ny,0))

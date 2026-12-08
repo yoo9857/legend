@@ -246,7 +246,7 @@ export function arenaSprites(ctx: CanvasRenderingContext2D, map: GameMap, arena:
     fire.key = arena.atlas.ARENA_SPRITES[animated] ? animated : 'brazier';
   }
   const sprites=envSprites(ctx, layout, sx, sy, w, h, me, arena.atlas.ARENA_SPRITES, arena.root, true, lighting, arena.atlas.ARENA_ROUND2?.overhang && occupants ? {keys:arena.atlas.ARENA_ROUND2.overhang,occupants} : undefined);
-  if(arena.whole) sprites.sorted.push(...frontWallDraw(ctx,layout.frontProps,arena.whole,arena.root,sx,sy,w,h,occupants ?? (me ? [me] : []),arena.whole.span));
+  if(arena.whole) sprites.sorted.push(...frontWallDraw(ctx,layout.frontProps,arena.whole,arena.root,sx,sy,w,h,occupants ?? (me ? [me] : []),arena.whole.span,arena.atlas.ARENA_ROUND2?.bluffCanopy));
   if(arena.front) sprites.sorted.push(...frontWallDraw(ctx,layout.frontProps,arena.front,arena.root,sx,sy,w,h,occupants ?? (me ? [me] : []),arena.atlas.CLIFF_SPAN));
   const smoke=arena.atlas.ARENA_ROUND2?.smoke;
   if (smoke) for (const [key,dx,dy,height] of smoke) {

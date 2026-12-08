@@ -45,7 +45,7 @@ type FrontTile = {def:Sprite; raw:HTMLImageElement; x:number; y:number; depth:nu
 let cornerCanvas: HTMLCanvasElement | undefined;
 let cornerContext: CanvasRenderingContext2D | undefined;
 
-export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], atlas: FrontAtlas, root: string, sx: Screen, sy: Screen, w: number, h: number, actors: EnvEye[], span = 2) {
+export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], atlas: FrontAtlas, root: string, sx: Screen, sy: Screen, w: number, h: number, actors: EnvEye[], span = 2, bluffCanopy?: [number,number,number,number]) {
   const [rx,ry,lift,feather,alpha,steps] = atlas.cut;
   const output: {depth:number; draw:()=>void}[] = [];
   const joints: FrontTile[] = [];
@@ -62,8 +62,10 @@ export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], a
     const isNear = atlas.nearKeys?.[p.key] ?? !atlas.runs;
     const depth = p.x+p.y+(atlas.runs ? (isNear ? .36 : -.74) : .65+(p.key.includes('_corner_') ? 0 : (span ?? 2)/2));
     const tile = {def,raw,x,y,depth};
+    const canopy = !isNear && bluffCanopy && Math.abs(p.x-bluffCanopy[0]) <= bluffCanopy[2] && Math.abs(p.y-bluffCanopy[1]) <= bluffCanopy[3];
     if (apex && jointVisible && (p===apex || p.key.startsWith('wall_front_x') && p.x+(span ?? 2)/2===apex.x+.5 ||
       p.key.startsWith('wall_front_y') && p.y+(span ?? 2)/2===apex.y+.5)) joints.push(tile);
+    else if (canopy) submit([tile],depth,true);
     else if (!isNear) output.push({depth,draw:()=>ctx.drawImage(raw,x,y,sw,sh)});
     else submit([tile],depth);
   }
@@ -73,11 +75,11 @@ export function frontWallDraw(ctx: CanvasRenderingContext2D, props: MapProp[], a
   }
   return output;
 
-  function submit(batch: FrontTile[],depth: number) {
+  function submit(batch: FrontTile[],depth: number, canopy = false) {
     const bx=Math.floor(Math.min(...batch.map(t=>t.x))),by=Math.floor(Math.min(...batch.map(t=>t.y)));
     const sw=Math.ceil(Math.max(...batch.map(t=>t.x+t.def.size[0])))-bx;
     const sh=Math.ceil(Math.max(...batch.map(t=>t.y+t.def.size[1])))-by;
-    const over = actors.filter(a => a.depth < depth && a.x+rx+feather >= bx && a.x-rx-feather <= bx+sw &&
+    const over = actors.filter(a => (canopy || a.depth < depth) && a.x+rx+feather >= bx && a.x-rx-feather <= bx+sw &&
       a.y-lift+ry+feather >= by && a.y-lift-ry-feather <= by+sh);
     const paint=(c:CanvasRenderingContext2D,ox:number,oy:number,t:FrontTile)=>c.drawImage(t.raw,t.x-ox,t.y-oy,t.def.size[0],t.def.size[1]);
     output.push({depth,draw:() => {

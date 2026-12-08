@@ -559,7 +559,7 @@ def shadow_stamps():
     norm=math.hypot(vector[0],vector[1])
     ux,uy=vector[0]/norm,vector[1]/norm
     stretch=shadow['length']
-    items=[]
+    items=list(shadow.get('wallFeature',[]))
     names=shadow.get('pieces',{})
     for placement,x,y,parts,_,_ in spec['art']['clusters']:
         if placement!='fixed':continue
