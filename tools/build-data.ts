@@ -125,7 +125,7 @@ for (const r of monsterRows) {
   for (const k of ['체력', '속도', '몸집', '재사용']) if (num(r, k, 1) <= 0) fail(r, k, '0 보다 커야 한다');
 }
 
-const STAT_COLS: [string, string][] = [['재사용', 'cd'], ['배수', 'mult'], ['범위', 'range'], ['각도', 'arcDeg'], ['탄속', 'speed'], ['개수', 'count'], ['퍼짐', 'spreadDeg'], ['관통', 'pierce'], ['폭발', 'explode'], ['회복', 'heal']];
+const STAT_COLS: [string, string][] = [['재사용', 'cd'], ['배수', 'mult'], ['범위', 'range'], ['각도', 'arcDeg'], ['탄속', 'speed'], ['개수', 'count'], ['퍼짐', 'spreadDeg'], ['관통', 'pierce'], ['폭발', 'explode'], ['회복', 'heal'], ['연타', 'volleys'], ['연타간격', 'volleyGap'], ['준비', 'windup']];
 const stats = (r: Row) => clean(Object.fromEntries(STAT_COLS.map(([ko, en]) => [en, optNum(r, ko)])));
 const MODS = ['dmg', 'cd', 'area', 'speed', 'hp', 'regen', 'armor', 'magnet', 'crit', 'exp'] as const;
 
@@ -144,12 +144,27 @@ const WEAPONS = keyed(weaponRows, 'id', (r) => {
   const to = str(r, '합무공', false);
   if (!evolved && (!withP || !to)) fail(r, '합심법', '합쳐지지 않은 무공에는 합심법과 합무공이 있어야 한다');
   if (withP && !PASSIVES[withP]) fail(r, '합심법', `"${withP}" 는 심법.csv 에 없다`);
-  return clean({ name: str(r, '이름'), path: oneOf(r, '길', ['검로', '궁로', '주로']), kind: oneOf(r, '갈래', ['arc', 'shot', 'bomb', 'aura', 'orbit']), desc: str(r, '설명'), base: stats(r), up: ups.map(stats), evolve: withP && to ? { with: withP, to } : undefined, evolved: evolved ? true : undefined });
+  return clean({ name: str(r, '이름'), path: oneOf(r, '길', ['검로', '궁로', '주로']), kind: oneOf(r, '갈래', ['arc', 'shot', 'bomb', 'aura', 'orbit', 'rain']), desc: str(r, '설명'), base: stats(r), up: ups.map(stats), evolve: withP && to ? { with: withP, to } : undefined, evolved: evolved ? true : undefined, combo: list(r, '합격').length ? list(r, '합격') : undefined });
 });
 for (const r of upRows) if (!WEAPONS[r.cells['id']]) fail(r, 'id', `"${r.cells['id']}" 는 무공.csv 에 없다`);
 for (const r of weaponRows) {
   const to = r.cells['합무공'];
   if (to && !(WEAPONS[to]?.evolved && WEAPONS[to].kind === r.cells['갈래'])) fail(r, '합무공', `"${to}" 는 같은 갈래의 합쳐진 무공이어야 한다`);
+}
+const comboKeys = new Set<string>();
+for (const r of weaponRows) {
+  const volleys = num(r, '연타', 1);
+  if (!Number.isInteger(volleys) || volleys < 1) fail(r, '연타', '1 이상의 정수여야 한다');
+  if (volleys > 1 && num(r, '연타간격', 0) <= 0) fail(r, '연타간격', '연타가 둘 이상이면 0 보다 커야 한다');
+  const parts = list(r, '합격');
+  if (parts.length === 0) continue;
+  if (r.cells['합쳐진것'] !== '1') fail(r, '합쳐진것', '합격기는 합쳐진 무공이어야 한다(1)');
+  if (r.cells['갈래'] === 'orbit') fail(r, '갈래', '합격기는 orbit 이 될 수 없다(도는 무공은 하나만 그린다)');
+  if (parts.length !== 2 || parts[0] === parts[1]) fail(r, '합격', '서로 다른 무공 둘을 띄어 적는다');
+  for (const id of parts) if (!WEAPONS[id] || WEAPONS[id].evolved) fail(r, '합격', `"${id}" 는 무공.csv 의 합쳐지지 않은 무공이어야 한다`);
+  const key = [...parts].sort().join(' ');
+  if (comboKeys.has(key)) fail(r, '합격', `"${key}" 의 합격기가 둘이다`);
+  comboKeys.add(key);
 }
 const pairs = weaponRows.map((r) => r.cells['합심법']).filter(Boolean);
 for (const id of Object.keys(PASSIVES)) if (pairs.filter((p) => p === id).length !== 1) errors.push(`data/무공.csv: 심법 "${id}" 는 합의 짝이 꼭 하나여야 한다(지금 ${pairs.filter((p) => p === id).length})`);
@@ -339,7 +354,10 @@ ${table(['이름', '길', '갈래', '재사용', '배수', '범위', '개수', '
 ${table(['무공', '2단', '3단', '4단', '5단', '6단'], Object.values(WEAPONS).filter((w) => !w.evolved).map((w) => [w.name, ...w.up.map((u) => Object.entries(u).map(([k, v]) => `${STAT_COLS.find((c) => c[1] === k)?.[0]} ${Number(v) > 0 ? '+' : ''}${v}`).join(', '))]))}
 
 ## 합쳐진 무공
-${table(['이름', '길', '재사용', '배수', '범위', '개수', '관통', '폭발', '설명'], Object.values(WEAPONS).filter((w) => w.evolved).map((w) => [w.name, w.path, w.base.cd, w.base.mult, w.base.range, w.base.count, w.base.pierce, w.base.explode, w.desc]))}
+${table(['이름', '길', '재사용', '배수', '범위', '개수', '관통', '폭발', '설명'], Object.values(WEAPONS).filter((w) => w.evolved && !w.combo).map((w) => [w.name, w.path, w.base.cd, w.base.mult, w.base.range, w.base.count, w.base.pierce, w.base.explode, w.desc]))}
+
+## 합격기
+${table(['이름', '합치는 무공', '갈래', '재사용', '배수', '범위', '개수', '폭발', '연타', '연타간격', '준비', '설명'], Object.values(WEAPONS).filter((w) => w.combo).map((w) => [w.name, (w.combo ?? []).map((id) => WEAPONS[id].name).join(' + '), w.kind, w.base.cd, w.base.mult, w.base.range, w.base.count, w.base.explode, w.base.volleys, w.base.volleyGap, w.base.windup, w.desc]))}
 
 ## 심법
 ${table(['이름', '효과', '단계당', '셈', '덤', '설명'], Object.values(PASSIVES).map((p) => [p.name, p.key, p.per, p.power ? '거듭곱' : '더하기', p.extraKey ? `${p.extraKey} ${p.extraPer}` : '', p.desc]))}
@@ -379,7 +397,7 @@ ${table(['파일', '무엇', '높이(칸)', '지금 쓰는 임시 그림'], [...
 
 ## 무공과 심법의 아이콘
 정사각형이다. 레벨업 카드와 판의 아래쪽 칸에 나온다. skill 폴더에 넣는다.
-${table(['파일', '무엇', '갈래'], [...Object.entries(WEAPONS).map(([id, w]) => [`skill/${id}.png`, w.name, w.evolved ? '합쳐진 무공' : `${w.path}의 무공`]), ...Object.entries(PASSIVES).map(([id, p]) => [`skill/${id}.png`, p.name, '심법'])])}
+${table(['파일', '무엇', '갈래'], [...Object.entries(WEAPONS).map(([id, w]) => [`skill/${id}.png`, w.name, w.combo ? '합격기' : w.evolved ? '합쳐진 무공' : `${w.path}의 무공`]), ...Object.entries(PASSIVES).map(([id, p]) => [`skill/${id}.png`, p.name, '심법'])])}
 
 ## 경지의 아이콘
 정사각형이다. 경지 창의 마디 바탕에 깔린다. tree 폴더에 넣는다.

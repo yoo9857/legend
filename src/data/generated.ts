@@ -1082,6 +1082,136 @@ export const WEAPONS: Record<string, WeaponDef> = {
     },
     "up": [],
     "evolved": true
+  },
+  "cheongeom": {
+    "name": "천검난무",
+    "path": "검로",
+    "kind": "arc",
+    "desc": "금빛 검기 여덟 줄기가 앞을 엇갈려 벤다",
+    "base": {
+      "cd": 7,
+      "mult": 2.4,
+      "range": 4.6,
+      "arcDeg": 160,
+      "volleys": 8,
+      "volleyGap": 0.1,
+      "windup": 0.25
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "dan",
+      "hoe"
+    ]
+  },
+  "mansi": {
+    "name": "만시천강",
+    "path": "궁로",
+    "kind": "rain",
+    "desc": "하늘로 쏘아 올린 화살이 비가 되어 적 위로 쏟아진다",
+    "base": {
+      "cd": 9,
+      "mult": 2.2,
+      "range": 10,
+      "count": 4,
+      "explode": 1.1,
+      "volleys": 8,
+      "volleyGap": 0.12,
+      "windup": 0.35
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "yuseong",
+      "sansi"
+    ]
+  },
+  "bongma": {
+    "name": "봉마뇌진",
+    "path": "주로",
+    "kind": "rain",
+    "desc": "부적이 적을 묶고 하늘에서 벼락을 부른다",
+    "base": {
+      "cd": 10,
+      "mult": 3.4,
+      "range": 9,
+      "count": 3,
+      "explode": 1.8,
+      "volleys": 5,
+      "volleyGap": 0.24,
+      "windup": 0.35
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "yeongtan",
+      "pokbu"
+    ]
+  },
+  "noejeong": {
+    "name": "뇌정관일",
+    "path": "궁로",
+    "kind": "shot",
+    "desc": "번개를 실은 화살이 줄지어 선 적을 꿰뚫는다",
+    "base": {
+      "cd": 8,
+      "mult": 7,
+      "range": 16,
+      "speed": 34,
+      "count": 1,
+      "pierce": 99,
+      "volleys": 3,
+      "volleyGap": 0.22,
+      "windup": 0.3
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "gwantong",
+      "yeongtan"
+    ]
+  },
+  "yeonhwa": {
+    "name": "혼불연화",
+    "path": "주로",
+    "kind": "aura",
+    "desc": "혼불이 연꽃으로 피어 둘레를 사르고 일행을 낫게 한다",
+    "base": {
+      "cd": 10,
+      "mult": 3,
+      "range": 5,
+      "heal": 4,
+      "volleys": 4,
+      "volleyGap": 0.4,
+      "windup": 0.3
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "jeonghwa",
+      "gwebong"
+    ]
+  },
+  "hwaryun": {
+    "name": "화륜선풍",
+    "path": "검로",
+    "kind": "arc",
+    "desc": "부적의 불을 회오리에 실어 둘레를 열 번 휩쓴다",
+    "base": {
+      "cd": 8,
+      "mult": 2,
+      "range": 3.8,
+      "arcDeg": 360,
+      "volleys": 10,
+      "volleyGap": 0.12,
+      "windup": 0.3
+    },
+    "up": [],
+    "evolved": true,
+    "combo": [
+      "hoe",
+      "pokbu"
+    ]
   }
 };
 

@@ -18,7 +18,7 @@ function runThink(c: GameClient, me: { x: number; y: number; hp: number; maxHp: 
     const sig = `${run.level}:${run.choices.join()}`;
     if (picked.get(c) !== sig) {
       picked.set(c, sig);
-      const rank = (id: string) => (id.startsWith('e:') ? 4 : run.weapons.some((w) => 'w:' + w.id === id) ? 3 : id.startsWith('p:') && id.slice(2) in run.passives ? 2 : run.weapons.some((w) => 'p:' + WEAPONS[w.id].evolve?.with === id) ? 1 : 0);
+      const rank = (id: string) => (id.startsWith('e:') || id.startsWith('c:') ? 4 : run.weapons.some((w) => 'w:' + w.id === id) ? 3 : id.startsWith('p:') && id.slice(2) in run.passives ? 2 : run.weapons.some((w) => 'p:' + WEAPONS[w.id].evolve?.with === id) ? 1 : 0);
       let best = 0;
       run.choices.forEach((id, i) => {
         if (rank(id) > rank(run.choices[best])) best = i;

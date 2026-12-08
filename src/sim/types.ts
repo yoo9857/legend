@@ -60,7 +60,7 @@ export type Player = {
 export type RunState = {
   level: number;
   exp: number;
-  weapons: { id: string; lv: number; cd: number }[];
+  weapons: { id: string; lv: number; cd: number; volley?: number; primed?: boolean }[];
   passives: Record<string, number>;
   choices: string[];
   queued: number;
@@ -141,7 +141,7 @@ export type GameEvent =
   | { e: 'level'; id: number; level: number }
   | { e: 'loot'; id: number; name: string }
   | { e: 'floor'; floor: number }
-  | { e: 'fx'; k: 'arc' | 'ring' | 'boom' | 'dash'; x: number; y: number; r: number; dir?: number; half?: number; c: number; w?: string }
+  | { e: 'fx'; k: 'arc' | 'ring' | 'boom' | 'dash' | 'cast'; x: number; y: number; r: number; dir?: number; half?: number; c: number; w?: string }
   | { e: 'stage'; stage: number }
   | { e: 'boss'; name: string }
   | { e: 'result'; id: number; win: boolean; stage: number; time: number; kills: number; gold: number; exp: number; item: string };

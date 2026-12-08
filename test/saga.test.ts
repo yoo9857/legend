@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { botThink } from '../src/bot/brain.ts';
 import { MONSTERS } from '../src/data/content.ts';
-import { PASSIVES, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, runMods, runNeed, weaponStat } from '../src/data/saga.ts';
+import { PASSIVES, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../src/data/saga.ts';
 import { SEAL_GATE, TIER_NAMES, TREE, treeEarned, treeMods, treeSpent } from '../src/data/tree.ts';
 import { GameClient } from '../src/net/client.ts';
 import { DT, parseClientMsg } from '../src/net/protocol.ts';
@@ -12,7 +12,7 @@ import { loopbackPair } from '../src/net/transport.ts';
 import { buildFloorMap, findPath, isWall } from '../src/sim/map.ts';
 import { pickUpgrade, rerollChoices, startStage, unlockedStage } from '../src/sim/run.ts';
 import type { GameEvent } from '../src/sim/types.ts';
-import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, hitPlayer, learnNode, resetTree, sellItem, snapshot, step, treePoints } from '../src/sim/world.ts';
+import { addPlayer, createWorld, exportProfile, forgeCost, forgeItem, hitPlayer, learnNode, resetTree, sellItem, snapshot, spawnMonster, step, treePoints } from '../src/sim/world.ts';
 
 const results = (events: GameEvent[]) => events.filter((e) => e.e === 'result') as Extract<GameEvent, { e: 'result' }>[];
 
@@ -41,6 +41,13 @@ test('사가 콘텐츠: 열 편이 모두 있고, 표가 가리키는 요괴와 
     assert.ok(dps(merged) > dps(top) * 1.5, `${id}: 합쳐도 세지지 않는다`);
   }
   assert.equal(new Set(Object.values(WEAPONS).map((d) => d.evolve?.with).filter(Boolean)).size, Object.keys(PASSIVES).length, '심법마다 합의 짝이 하나씩 있어야 한다');
+  for (const [id, def] of Object.entries(WEAPONS)) {
+    if (!def.combo) continue;
+    assert.ok(def.evolved && def.kind !== 'orbit', `${id}: 합격기는 금빛이고 돌지 않는다`);
+    assert.ok(def.combo.length === 2 && def.combo.every((m) => WEAPONS[m] && !WEAPONS[m].evolved), `${id}: 합격기의 두 무공`);
+    const s = weaponStat(id, 1);
+    assert.ok(s.cd > s.volleys * s.volleyGap + s.windup, `${id}: 연타가 재사용보다 길다`);
+  }
 });
 
 test('무공의 합: 끝 단계 무공과 짝 심법이 모이면 합이 선택지에 나오고, 고르면 바뀐다', () => {
@@ -71,6 +78,71 @@ test('무공의 합: 끝 단계 무공과 짝 심법이 모이면 합이 선택�
     assert.ok(!r.choices.some((id) => /dan/.test(id)), '합쳐진 무공이 다시 선택지에 나옴');
     pickUpgrade(w, p.id, 0);
   }
+});
+
+test('합격기: 두 무공이 끝 단계면 선택지에 나오고, 칸을 차지하지 않고 붙어 연타로 나간다', () => {
+  const w = createWorld(14);
+  const p = addPlayer(w, 'hero', 'blade');
+  startStage(w, 1);
+  const r = p.run;
+  assert.ok(r);
+  const levelUp = () => {
+    const id = w.nextId++;
+    w.drops.set(id, { id, pos: { ...p.pos }, kind: 'exp', amount: runNeed(r.level) + 1 });
+    p.hp = p.maxHp;
+    step(w, DT);
+  };
+  const [combo, def] = Object.entries(WEAPONS).find(([, d]) => d.combo) ?? [];
+  assert.ok(combo && def?.combo);
+  const [a, b] = def.combo;
+  r.weapons = [{ id: a, lv: WEAPON_MAX, cd: 99 }, { id: b, lv: WEAPON_MAX - 1, cd: 99 }];
+  levelUp();
+  assert.ok(!r.choices.includes('c:' + combo), '한쪽이 끝 단계가 아닌데 합격기가 나옴');
+  r.choices = [];
+  r.weapons[1] = { id: WEAPONS[b].evolve?.to ?? b, lv: 1, cd: 99 };
+  levelUp();
+  assert.equal(r.choices[0], 'c:' + combo, '끝 단계와 합쳐진 무공이 모였는데 합격기가 먼저 나오지 않음');
+  assert.equal(pickUpgrade(w, p.id, 0), true);
+  assert.ok(r.weapons.some((ws) => ws.id === combo));
+  r.choices = [];
+  levelUp();
+  assert.ok(!r.choices.includes('c:' + combo), '가진 합격기가 또 나옴');
+
+  const others = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].evolved && id !== a && id !== b);
+  while (r.weapons.filter((ws) => !WEAPONS[ws.id].combo).length < WEAPON_SLOTS + r.tree.slots - 1) r.weapons.push({ id: others.shift() ?? '', lv: 1, cd: 99 });
+  let offered = false;
+  for (let i = 0; i < 12 && !offered; i++) {
+    r.choices = [];
+    levelUp();
+    offered = r.choices.some((c) => c.startsWith('w:') && !r.weapons.some((ws) => 'w:' + ws.id === c));
+  }
+  assert.ok(offered, '합격기가 무공의 칸을 차지함');
+
+  r.choices = [];
+  r.queued = 0;
+  r.invuln = 999;
+  for (const ws of r.weapons) ws.cd = 999;
+  const armed = r.weapons.find((ws) => ws.id === combo);
+  assert.ok(armed);
+  armed.cd = 0;
+  const s = weaponStat(combo, 1);
+  const type = Object.keys(MONSTERS).find((t) => !MONSTERS[t].patterns) ?? '';
+  const dummy = spawnMonster(w, type, { x: p.pos.x + 1, y: p.pos.y }, false);
+  dummy.hp = dummy.maxHp = 1e9;
+  w.events = [];
+  let volleys = 0;
+  for (let t = 0; t < Math.ceil((s.windup + s.volleys * s.volleyGap + 0.5) / DT); t++) {
+    const before = w.events.length;
+    dummy.pos = { x: p.pos.x + 1, y: p.pos.y };
+    step(w, DT);
+    if (w.events.slice(before).some((e) => e.e === 'fx' && e.w === combo && e.k !== 'cast')) volleys++;
+  }
+  assert.equal(volleys, Math.max(1, s.volleys), '연타 수만큼 나가지 않음');
+  assert.equal(w.events.filter((e) => e.e === 'fx' && e.k === 'cast' && e.w === combo).length, 1);
+  assert.ok(armed.cd > s.volleyGap && !armed.volley && !armed.primed, '연타가 끝나도 재사용으로 돌아가지 않음');
+  const castAt = w.events.findIndex((e) => e.e === 'fx' && e.k === 'cast');
+  const firstAt = w.events.findIndex((e) => e.e === 'fx' && e.w === combo && e.k !== 'cast');
+  assert.ok(castAt >= 0 && castAt < firstAt, '예비 동작이 첫 타보다 먼저 오지 않음');
 });
 
 test('다시 뽑기: 정해진 횟수만 되고, 선택지가 없을 때는 되지 않는다', () => {

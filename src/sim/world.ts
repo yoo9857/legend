@@ -5,7 +5,7 @@ import type { GameMap } from './map.ts';
 import type { ClassId, Drop, GameEvent, Input, Monster, Player, Profile, Projectile, Slot, StatKey, Vec } from './types.ts';
 import { STAGES, runMods, runNeed } from '../data/saga.ts';
 import { TREE, learnBlock, treeEarned, treeSpent } from '../data/tree.ts';
-import { abortRun, initRun, orbPositions, runKill, stepRun } from './run.ts';
+import { abortRun, initRun, orbLook, orbPositions, runKill, stepRun } from './run.ts';
 import type { Run } from './run.ts';
 
 export const PLAYER_R = 0.35;
@@ -349,16 +349,16 @@ export function spawnProjectile(w: World, init: Omit<Projectile, 'id' | 'hit' | 
   w.projectiles.set(id, { look: init.team === 0 ? 'shot' : 'foe', ...init, id, hit: [] });
 }
 
-function explode(w: World, pr: Projectile): void {
-  w.events.push({ e: 'fx', k: 'boom', x: pr.pos.x, y: pr.pos.y, r: pr.explode, c: 2, w: pr.look });
+export function blast(w: World, at: Vec, r: number, atk: number, mult: number, crit: number, by: number, look: string, c: number): void {
+  w.events.push({ e: 'fx', k: 'boom', x: at.x, y: at.y, r, c, w: look });
   for (const m of [...w.monsters.values()]) {
-    if (dist(m.pos, pr.pos) <= pr.explode + MONSTERS[m.type].radius) hitMonster(w, m, pr.atk, pr.mult, pr.crit, pr.owner);
+    if (dist(m.pos, at) <= r + MONSTERS[m.type].radius) hitMonster(w, m, atk, mult, crit, by);
   }
 }
 
 export function stepProjectile(w: World, pr: Projectile, dt: number): void {
   const end = (boom: boolean) => {
-    if (boom && pr.explode > 0) explode(w, pr);
+    if (boom && pr.explode > 0) blast(w, pr.pos, pr.explode, pr.atk, pr.mult, pr.crit, pr.owner, pr.look, 2);
     w.projectiles.delete(pr.id);
   };
   const n = Math.max(1, Math.ceil((Math.hypot(pr.vel.x, pr.vel.y) * dt) / 0.25));
@@ -436,7 +436,7 @@ export function snapshot(w: World) {
     })),
     projectiles: [
       ...[...w.projectiles.values()].map((p) => ({ id: p.id, team: p.team as number, x: r2(p.pos.x), y: r2(p.pos.y), k: p.look })),
-      ...(w.run ? [...w.players.values()].flatMap((p) => orbPositions(w, p).map((o, i) => ({ id: 900000 + p.id * 16 + i, team: 0, x: r2(o.x), y: r2(o.y), k: 'gwebong' }))) : []),
+      ...(w.run ? [...w.players.values()].flatMap((p) => orbPositions(w, p).map((o, i) => ({ id: 900000 + p.id * 16 + i, team: 0, x: r2(o.x), y: r2(o.y), k: orbLook(p) }))) : []),
     ],
     drops: [...w.drops.values()].map((d) => ({ id: d.id, kind: d.kind, x: r2(d.pos.x), y: r2(d.pos.y) })),
   };

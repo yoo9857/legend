@@ -1,10 +1,10 @@
 import { BOSS_SKILLS, MONSTERS, RULES, rollItem } from '../data/content.ts';
-import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, runMods, runNeed, weaponStat } from '../data/saga.ts';
-import type { RunMods } from '../data/saga.ts';
+import { PASSIVES, PASSIVE_MAX, PASSIVE_SLOTS, REROLLS, STAGES, STAGE_COUNT, STAGE_FLOOR, STARTER, WEAPONS, WEAPON_MAX, WEAPON_SLOTS, comboReady, runMods, runNeed, weaponStat } from '../data/saga.ts';
+import type { RunMods, WStat } from '../data/saga.ts';
 import { SECOND_WEAPON, treeMods } from '../data/tree.ts';
 import { isWall, moveCircle } from './map.ts';
-import type { ClassId, Drop, Monster, Player, Vec } from './types.ts';
-import { BAG_MAX, PICK_TIMEOUT, PLAYER_R, dist, gainExp, hitMonster, hitPlayer, loadFloor, recompute, spawnMonster, spawnProjectile, stepProjectile } from './world.ts';
+import type { ClassId, Drop, Monster, Player, RunState, Vec } from './types.ts';
+import { BAG_MAX, PICK_TIMEOUT, PLAYER_R, blast, dist, gainExp, hitMonster, hitPlayer, loadFloor, recompute, spawnMonster, spawnProjectile, stepProjectile } from './world.ts';
 import type { World } from './world.ts';
 
 export type Run = {
@@ -99,12 +99,17 @@ function rollChoices(w: World, p: Player): void {
   const opts: { id: string; weight: number }[] = [];
   r.choices = [];
   const path = WEAPONS[STARTER[p.cls]].path;
+  const armed = r.weapons.filter((ws) => !WEAPONS[ws.id].combo).length;
   for (const id of Object.keys(WEAPONS)) {
     const def = WEAPONS[id];
+    if (def.combo) {
+      if (!r.weapons.some((ws) => ws.id === id) && comboReady(def, r.weapons)) r.choices.push('c:' + id);
+      continue;
+    }
     if (def.evolved || r.weapons.some((ws) => ws.id === def.evolve?.to)) continue;
     const own = r.weapons.find((ws) => ws.id === id);
     if (own && own.lv >= WEAPON_MAX && def.evolve && r.passives[def.evolve.with]) r.choices.push('e:' + id);
-    else if (own ? own.lv < WEAPON_MAX : r.weapons.length < WEAPON_SLOTS + r.tree.slots) opts.push({ id: 'w:' + id, weight: own ? 3 : def.path === path ? 2 : 1 });
+    else if (own ? own.lv < WEAPON_MAX : armed < WEAPON_SLOTS + r.tree.slots) opts.push({ id: 'w:' + id, weight: own ? 3 : def.path === path ? 2 : 1 });
   }
   const owned = Object.keys(r.passives).length;
   for (const id of Object.keys(PASSIVES)) {
@@ -155,6 +160,11 @@ export function pickUpgrade(w: World, pid: number, i: number): boolean {
       own.cd = 0;
       w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 4, c: CLASS_FX[p.cls], w: 'evolve' });
     }
+  } else if (kind === 'c') {
+    if (WEAPONS[key]?.combo && !r.weapons.some((ws) => ws.id === key)) {
+      r.weapons.push({ id: key, lv: 1, cd: 0 });
+      w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: 4, c: CLASS_FX[p.cls], w: 'evolve' });
+    }
   } else if (kind === 'w') {
     const own = r.weapons.find((ws) => ws.id === key);
     if (own) own.lv++;
@@ -200,6 +210,8 @@ function nearestMonster(w: World, from: Vec, range: number): Monster | undefined
   return best;
 }
 
+export const orbLook = (p: Player): string => p.run?.weapons.find((o) => WEAPONS[o.id].kind === 'orbit')?.id ?? '';
+
 export function orbPositions(w: World, p: Player): Vec[] {
   const ws = p.alive ? p.run?.weapons.find((o) => WEAPONS[o.id].kind === 'orbit') : undefined;
   if (!ws || !p.run || !w.run) return [];
@@ -213,11 +225,11 @@ export function orbPositions(w: World, p: Player): Vec[] {
   return out;
 }
 
-function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: number }, mods: RunMods, dt: number): void {
+type Armed = RunState['weapons'][number];
+
+function fireWeapon(w: World, p: Player, ws: Armed, mods: RunMods, dt: number): void {
   const def = WEAPONS[ws.id];
   const s = weaponStat(ws.id, ws.lv);
-  const atk = p.atk * mods.dmg;
-  const fx = CLASS_FX[p.cls];
 
   if (def.kind === 'orbit') {
     const now = w.run?.time ?? 0;
@@ -225,7 +237,7 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
       for (const m of [...w.monsters.values()]) {
         if (m.orb > now || dist(m.pos, o) > 0.5 + MONSTERS[m.type].radius) continue;
         m.orb = now + 0.5;
-        hitMonster(w, m, atk, s.mult, p.crit, p.id);
+        hitMonster(w, m, p.atk * mods.dmg, s.mult, p.crit, p.id);
       }
     }
     return;
@@ -234,16 +246,38 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
   ws.cd -= dt;
   if (ws.cd > 0) return;
   ws.cd = 0;
+  if (def.combo && !ws.primed) {
+    const near = def.kind === 'arc' || def.kind === 'aura' ? s.range * mods.area + 0.3 : s.range;
+    if (!nearestMonster(w, p.pos, near)) return;
+    w.events.push({ e: 'fx', k: 'cast', x: p.pos.x, y: p.pos.y, r: s.range * mods.area, c: CLASS_FX[p.cls], w: ws.id });
+    ws.primed = true;
+    ws.cd = s.windup;
+    if (ws.cd > 0) return;
+  }
+  if (!release(w, p, ws.id, s, mods)) return;
+  ws.volley = (ws.volley ?? 0) + 1;
+  if (ws.volley < s.volleys) ws.cd = s.volleyGap;
+  else {
+    ws.volley = 0;
+    ws.primed = false;
+    ws.cd = s.cd * mods.cd;
+  }
+}
 
-  if (def.kind === 'arc') {
+function release(w: World, p: Player, id: string, s: WStat, mods: RunMods): boolean {
+  const kind = WEAPONS[id].kind;
+  const atk = p.atk * mods.dmg;
+  const fx = CLASS_FX[p.cls];
+
+  if (kind === 'arc') {
     const range = s.range * mods.area;
     const target = nearestMonster(w, p.pos, range + 0.3);
-    if (!target) return;
+    if (!target) return false;
     const full = s.arcDeg >= 360;
     const tl = dist(target.pos, p.pos) || 1;
     const dir = { x: (target.pos.x - p.pos.x) / tl, y: (target.pos.y - p.pos.y) / tl };
     if (!full) p.facing = dir;
-    if (p.cls === 'blade' && ws.id === STARTER.blade) w.events.push({ e: 'swing', id: p.id, dx: dir.x, dy: dir.y });
+    if (p.cls === 'blade' && id === STARTER.blade) w.events.push({ e: 'swing', id: p.id, dx: dir.x, dy: dir.y });
     const cosHalf = Math.cos(((Math.min(360, s.arcDeg) / 2) * Math.PI) / 180);
     for (const m of [...w.monsters.values()]) {
       const dx = m.pos.x - p.pos.x;
@@ -253,8 +287,10 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
       if (!full && d > 0.001 && (dx * dir.x + dy * dir.y) / d < cosHalf) continue;
       hitMonster(w, m, atk, s.mult, p.crit, p.id);
     }
-    w.events.push({ e: 'fx', k: 'arc', x: p.pos.x, y: p.pos.y, r: range, dir: Math.atan2(dir.y, dir.x), half: full ? Math.PI : (s.arcDeg / 2) * (Math.PI / 180), c: fx, w: ws.id });
-  } else if (def.kind === 'aura') {
+    w.events.push({ e: 'fx', k: 'arc', x: p.pos.x, y: p.pos.y, r: range, dir: Math.atan2(dir.y, dir.x), half: full ? Math.PI : (s.arcDeg / 2) * (Math.PI / 180), c: fx, w: id });
+    return true;
+  }
+  if (kind === 'aura') {
     const range = s.range * mods.area;
     let any = false;
     for (const m of [...w.monsters.values()]) {
@@ -265,31 +301,40 @@ function fireWeapon(w: World, p: Player, ws: { id: string; lv: number; cd: numbe
     for (const o of w.players.values()) {
       if (o.alive && o.hp < o.maxHp && dist(o.pos, p.pos) <= range) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.005 * s.heal);
     }
-    if (any) w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: range, c: fx, w: ws.id });
-  } else {
-    const target = nearestMonster(w, p.pos, s.range);
-    if (!target) return;
-    const base = Math.atan2(target.pos.y - p.pos.y, target.pos.x - p.pos.x);
-    p.facing = { x: Math.cos(base), y: Math.sin(base) };
-    const spread = (s.spreadDeg * Math.PI) / 180;
-    for (let i = 0; i < s.count; i++) {
-      const a = base + (i - (s.count - 1) / 2) * spread;
-      spawnProjectile(w, {
-        owner: p.id,
-        team: 0,
-        pos: { ...p.pos },
-        vel: { x: Math.cos(a) * s.speed, y: Math.sin(a) * s.speed },
-        ttl: s.range / s.speed,
-        atk,
-        mult: s.mult,
-        crit: p.crit,
-        pierce: s.pierce,
-        explode: s.explode * mods.area,
-        look: ws.id,
-      });
-    }
+    if (any) w.events.push({ e: 'fx', k: 'ring', x: p.pos.x, y: p.pos.y, r: range, c: fx, w: id });
+    return true;
   }
-  ws.cd = s.cd * mods.cd;
+  if (kind === 'rain') {
+    const near = [...w.monsters.values()].filter((m) => dist(m.pos, p.pos) <= s.range);
+    if (near.length === 0) return false;
+    for (let i = 0; i < s.count && near.length > 0; i++) {
+      const m = near.splice(Math.floor(w.rng.next() * near.length), 1)[0];
+      blast(w, { ...m.pos }, s.explode * mods.area, atk, s.mult, p.crit, p.id, id, fx);
+    }
+    return true;
+  }
+  const target = nearestMonster(w, p.pos, s.range);
+  if (!target) return false;
+  const base = Math.atan2(target.pos.y - p.pos.y, target.pos.x - p.pos.x);
+  p.facing = { x: Math.cos(base), y: Math.sin(base) };
+  const spread = (s.spreadDeg * Math.PI) / 180;
+  for (let i = 0; i < s.count; i++) {
+    const a = base + (i - (s.count - 1) / 2) * spread;
+    spawnProjectile(w, {
+      owner: p.id,
+      team: 0,
+      pos: { ...p.pos },
+      vel: { x: Math.cos(a) * s.speed, y: Math.sin(a) * s.speed },
+      ttl: s.range / s.speed,
+      atk,
+      mult: s.mult,
+      crit: p.crit,
+      pierce: s.pierce,
+      explode: s.explode * mods.area,
+      look: id,
+    });
+  }
+  return true;
 }
 
 function stepRunPlayer(w: World, p: Player, dt: number): void {

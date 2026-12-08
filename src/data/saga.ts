@@ -1,7 +1,7 @@
 import type { ClassId } from '../sim/types.ts';
 import { CLASS_ROWS, PASSIVES, RULES, STAGES, WEAPONS } from './generated.ts';
 
-export type WKind = 'arc' | 'shot' | 'bomb' | 'aura' | 'orbit';
+export type WKind = 'arc' | 'shot' | 'bomb' | 'aura' | 'orbit' | 'rain';
 export type WStat = {
   cd: number;
   mult: number;
@@ -13,6 +13,9 @@ export type WStat = {
   pierce: number;
   explode: number;
   heal: number;
+  volleys: number;
+  volleyGap: number;
+  windup: number;
 };
 export type WeaponDef = {
   name: string;
@@ -23,6 +26,7 @@ export type WeaponDef = {
   up: Partial<WStat>[];
   evolve?: { with: string; to: string };
   evolved?: boolean;
+  combo?: string[];
 };
 
 export const WEAPON_MAX = RULES.weapon_max;
@@ -36,7 +40,7 @@ export const REROLLS = RULES.rerolls;
 
 export const STARTER: Record<ClassId, string> = { blade: CLASS_ROWS.blade.starter, archer: CLASS_ROWS.archer.starter, mystic: CLASS_ROWS.mystic.starter };
 
-const ZERO: WStat = { cd: 0, mult: 0, range: 0, arcDeg: 0, speed: 0, count: 0, spreadDeg: 0, pierce: 0, explode: 0, heal: 0 };
+const ZERO: WStat = { cd: 0, mult: 0, range: 0, arcDeg: 0, speed: 0, count: 0, spreadDeg: 0, pierce: 0, explode: 0, heal: 0, volleys: 0, volleyGap: 0, windup: 0 };
 const statCache = new Map<string, WStat>();
 
 export function weaponStat(id: string, lv: number): WStat {
@@ -62,6 +66,9 @@ const UP_TEXT: Record<keyof WStat, (v: number) => string> = {
   pierce: (v) => `관통 +${v}`,
   explode: (v) => `폭발 범위 +${v}`,
   heal: (v) => `회복 +${v}`,
+  volleys: (v) => `연타 +${v}`,
+  volleyGap: () => '',
+  windup: () => '',
 };
 
 export function weaponUpText(id: string, lv: number): string {
@@ -106,6 +113,22 @@ export function josa(word: string, withBatchim: string, without: string): string
   return word + (code >= 0 && code <= 11171 && code % 28 !== 0 ? withBatchim : without);
 }
 
+export function comboReady(def: WeaponDef, weapons: { id: string; lv: number }[]): boolean {
+  const mastered = (id: string) => weapons.some((ws) => (ws.id === id && ws.lv >= WEAPON_MAX) || ws.id === WEAPONS[id].evolve?.to);
+  return !!def.combo && def.combo.every(mastered);
+}
+
+const baseOf = (id: string) => Object.keys(WEAPONS).find((k) => WEAPONS[k].evolve?.to === id) ?? id;
+
+function comboPartner(id: string, weapons: { id: string }[]): { combo: string; partner: string } | undefined {
+  const held = new Set(weapons.map((ws) => baseOf(ws.id)));
+  for (const [combo, def] of Object.entries(WEAPONS)) {
+    const partner = def.combo?.includes(id) ? def.combo.find((m) => m !== id) : undefined;
+    if (partner && held.has(partner) && !held.has(combo)) return { combo, partner };
+  }
+  return undefined;
+}
+
 export type ChoiceCard = { icon: string; title: string; tag: string; text: string; hint: string; lv: number; max: number; kind: 'weapon' | 'passive' | 'evolve' | 'supply' };
 
 export function describeChoice(id: string, weapons: { id: string; lv: number }[], passives: Record<string, number>): ChoiceCard {
@@ -115,11 +138,16 @@ export function describeChoice(id: string, weapons: { id: string; lv: number }[]
     const to = WEAPONS[from.evolve?.to ?? key];
     return { icon: from.evolve?.to ?? key, title: to.name, tag: `무공의 합 · ${from.name} + ${PASSIVES[from.evolve?.with ?? '']?.name ?? ''}`, text: to.desc, hint: '', lv: 0, max: 0, kind: 'evolve' };
   }
+  if (kind === 'c') {
+    const def = WEAPONS[key];
+    return { icon: key, title: def.name, tag: `합격기 · ${(def.combo ?? []).map((id) => WEAPONS[id].name).join(' + ')}`, text: def.desc, hint: '', lv: 0, max: 0, kind: 'evolve' };
+  }
   if (kind === 'w') {
     const lv = (weapons.find((w) => w.id === key)?.lv ?? 0) + 1;
     const def = WEAPONS[key];
     const ev = def.evolve;
-    const hint = ev ? `끝 단계에서 ${josa(PASSIVES[ev.with].name, '과', '와')} 합쳐 ${WEAPONS[ev.to].name}${passives[ev.with] ? ' · 심법은 지녔다' : ''}` : '';
+    const pair = comboPartner(key, weapons);
+    const hint = pair ? `${josa(WEAPONS[pair.partner].name, '과', '와')} 함께 끝 단계면 합격기 ${WEAPONS[pair.combo].name}` : ev ?`끝 단계에서 ${josa(PASSIVES[ev.with].name, '과', '와')} 합쳐 ${WEAPONS[ev.to].name}${passives[ev.with] ? ' · 심법은 지녔다' : ''}` : '';
     return { icon: key, title: def.name, tag: lv === 1 ? `새 무공 · ${def.path}` : def.path, text: weaponUpText(key, lv), hint, lv, max: WEAPON_MAX, kind: 'weapon' };
   }
   if (kind === 'p') {
