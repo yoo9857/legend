@@ -57,6 +57,142 @@ def fall_mesh(cfg,api,materials,wall,wallverts,n,step,last,p):
         shale('Banked frozen plunge pool rubble',p(stage,x,d,.018),(radius*.70,radius*1.18,radius*.55),i*18,2,snow if i%4 else ice)
 
 
+def divided_detail(api,cfg,materials,side,vertices,n,step,last,outward,tangent,position):
+    style=cfg['division']
+    mesh,shale,strand=api['mesh'],api['shale'],api['strand']
+    stone,paper,rope,ink,glow=[materials[name] for name in style['seal']]
+    glass=[materials[name] for name in style['glass']]
+    east=materials[style['eastern'][1]]
+    rng=random.Random(cfg['seed']+2177*side)
+    up=Vector((0,0,1))
+
+    def front(u,z):
+        k=max(0,min(n,round(u*n/last)))
+        stack=vertices[k*step:k*step+next(i for i,h in enumerate(cfg['rings']) if h[0]>=1)+1]
+        for a,b in zip(stack,stack[1:]):
+            if a[2]<=z<=b[2]:
+                return Vector(a).lerp(Vector(b),(z-a[2])/max(.001,b[2]-a[2]))
+        return Vector(stack[-1])
+
+    def charm(u,z,w,h,away,crease):
+        pin=front(u,z)-outward*away
+        verts=[pin-tangent*w*.48,pin+tangent*w*.53,pin+tangent*w*.34-up*h-outward*crease,pin-tangent*w*.53-up*(h*.91)+outward*crease]
+        ob=mesh('Folded seal paper on braided cord',verts,[(0,1,2,3)],paper,False)
+        m=ob.modifiers.new('Paper edge thickness','SOLIDIFY');m.thickness=.009
+        mark=pin+up*(-h*.28)-outward*.012
+        strand('Abstract mineral ink stroke',[mark-tangent*w*.14,mark+tangent*w*.17-up*h*.13,mark-tangent*w*.12-up*h*.35],.010,ink)
+
+    if side in style['westSides']:
+        arcs=style['westArch'] if side==0 else [(7.9,14.45),(20.5,27.8),(35.4,42.0),(47,53.7)]
+        for k,(start,end) in enumerate(arcs):
+            top=1.37+k%2*.28
+            for u in (start,end):
+                root=front(u,.18)+outward*.21
+                shale('Load bearing fractured western buttress',root+up*.68,(.38,.41,.94),110+k+side,3,stone)
+                hinge=front(u,top)-outward*.14
+                strand('Stone anchored ferrule',[hinge+outward*.34,hinge-outward*.09],.092,stone)
+            for layer in (0,1):
+                def cable(t):
+                    u=start+(end-start)*t
+                    height=top+layer*.21-.42*(1-(t*2-1)**2)
+                    return front(u,height)-outward*(.18+.034*layer)
+                strand('Braided sealing rope embedded at both ferrules',[cable(j/16) for j in range(17)],.049-layer*.012,rope)
+            for j in range(4):
+                t=.18+j*.212
+                u=start+(end-start)*t
+                height=top-.42*(1-(2*t-1)**2)
+                charm(u,height,.28+rng.random()*.10,.40+rng.random()*.18,.194,.045+rng.random()*.04)
+
+    def shard(u,z,span,width,tilt,reach,j):
+        root=front(u,z)+outward*.24
+        direction=(up-outward*reach+tangent*tilt).normalized()
+        axis1=direction.cross(outward).normalized()
+        axis2=direction.cross(axis1).normalized()
+        verts=[]
+        sides=5+j%2
+        phase=rng.uniform(.03,1.25)
+        for r,(h,thick) in enumerate(((0,.66),(.23,1),(.73,.71))):
+            for k in range(sides):
+                a=phase+math.tau*k/sides
+                v=(axis1*math.cos(a)+axis2*math.sin(a))*width*thick*(.88+.22*math.sin(a*3+j))
+                verts.append(root+direction*(span*h)+v)
+        verts.append(root+direction*span+axis1*width*.22)
+        faces=[tuple(range(sides-1,-1,-1))]
+        for r in range(2):
+            for k in range(sides):
+                v=r*sides+k; w=r*sides+(k+1)%sides
+                faces.append((v,w,w+sides,v+sides))
+        faces.extend((sides*2+k,sides*2+(k+1)%sides,3*sides) for k in range(sides))
+        ob=mesh('Sharp crystals split outward from stone',verts,faces,glass[0],False)
+        for m in glass[1:]:ob.data.materials.append(m)
+        for f in ob.data.polygons:
+            f.material_index=2 if f.index%11==j%11 else (1 if f.index%4==1 else 0)
+        shale('Dark blister roots into host rock',root+outward*.05,(width*.79,width*.74,width*.42),95+j,2,east)
+
+    if side in style['crystalSides']:
+        spans={0:(style['at']+.95,last-1.6),1:(2,last-1.8),2:(1.8,last-style['at']-1.35)}
+        lo,hi=spans[side]
+        stations=style['crystalCounts'][side]
+        for i in range(stations):
+            u=lo+(hi-lo)*(i+.55)/stations+rng.uniform(-.6,.6)
+            z=rng.uniform(.22,1.43) if side else rng.uniform(.24,2.5)
+            for j in range(2+(i%3==0)):
+                shard(u+j*.24,z,.26+rng.random()*(.57 if side else .99),.12+rng.random()*.19,rng.uniform(-.78,.78),rng.uniform(.37,.83),i*3+j)
+        if side==0:
+            u=style['featureCrystal']-.5
+            for i in range(16):
+                spread=(i-7)*.32
+                z=.27+i%4*.47
+                h=(.69+1.1*(1-abs(spread)/3.1)+rng.random()*.37)
+                shard(u+spread,z,min(style['highest'],h),.22+rng.random()*.25,rng.uniform(-.77,.82),.62+rng.random()*.40,i+60)
+
+    if side in style['sealPost']:
+        u=style['at']-.5 if side==0 else last-style['at']+.5
+        height=style['postHeight'][side//2]
+        depth=style['postDepth']
+        dark=materials['shale_dark']
+        base=position(side,u,-cfg['toeDepth']-.20,-.085)
+        shale('Seal post foot mortised into ground',base,(.65,.48,.28),11+side,3,dark)
+        axes=[(-.46,-.04),(-.19,-.41),(.24,-.39),(.46,-.05),(.33,.35),(-.33,.35)]
+        def ring(z,k,dx):
+            p=front(u,z)-outward*depth+tangent*dx
+            return [p+tangent*x*k+outward*y*k for x,y in axes]
+        verts=[]
+        for z,k,dx in ((.06,1.08,0),(.29,.94,0),(.45,.79,-.05),(height*.74,.74,.023),(height*.88,.91,.025),(height,.64,.06)):
+            verts.extend(ring(z,k,dx))
+        faces=[tuple(range(5,-1,-1))]
+        for j in range(5):
+            for k in range(6):
+                a=6*j+k;b=6*j+(k+1)%6
+                faces.append((a,b,b+6,a+6))
+        faces.append(tuple(range(30,36)))
+        mesh('Ritual endpoint stone framed by adjoining cliff',verts,faces,stone,False)
+        if side==2 and style.get('cap'):
+            breadth,back,raise_by,lap=style['cap']
+            postcol=round(u*n/last)
+            crest=next(i for i,h in enumerate(cfg['rings']) if h[0]>=1)
+            base=Vector(vertices[postcol*step+crest])
+            rear=Vector(vertices[postcol*step+crest+2])
+            floor=[base-tangent*breadth-outward*.19-up*lap,base+tangent*breadth*.93-outward*.19-up*lap,
+                rear+tangent*breadth*.66+outward*back-up*.15,rear-tangent*breadth*.89+outward*back-up*.15]
+            top=[base-tangent*breadth*.74-outward*.14+up*raise_by,base+tangent*breadth*.77-outward*.12+up*(raise_by*.83),
+                rear+tangent*breadth*.51+outward*(back*.75)+up*.08,rear-tangent*breadth*.64+outward*(back*.79)+up*.09]
+            mesh('Capstone binding the ritual endpoint over the ridge',floor+top,[(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],stone,False)
+            for i in (-1,1):
+                t=.5+i*.24
+                A=top[0].lerp(top[1],t); B=top[3].lerp(top[2],t); C=floor[3].lerp(floor[2],t)
+                strand('Seal binding crossing the crest down to an embedded socket',[A-outward*.03,A+up*.036,A.lerp(B,.55)+up*.035,B+up*.017,C+outward*.028,C-outward*.14-up*.14],.032,rope)
+        for i in range(3):
+            z=.48+i*.14
+            loop=ring(z,.91,-.02)
+            strand('Wrapped joint where ritual cord meets plinth',loop+loop[:1],.037,rope)
+        for sign in (-1,1):
+            charm(u+sign*.32,height*.67,.28,.53,depth+.31,.07)
+        foot=front(u,.10)-outward*(depth+.32)
+        mark=foot+up*.37
+        strand('Subtle cold seal inlay',[mark-tangent*.16,mark+up*.25,mark+tangent*.16,mark-up*.25,mark-tangent*.16],.019,glow)
+
+
 def art(api,cfg,materials,raw):
     scene=api['scene']
     cam=api['cam']
@@ -91,6 +227,7 @@ def art(api,cfg,materials,raw):
     sand.color_ramp.elements[0].position=.22
     snow=cfg.get('snow')
     fall=cfg.get('waterfall')
+    divide=cfg.get('division')
     sand.color_ramp.elements[0].color=tuple(snow['rockTone'][0]) if snow else (.37,.29,.19,1)
     sand.color_ramp.elements[1].position=.78
     sand.color_ramp.elements[1].color=tuple(snow['rockTone'][1]) if snow else (1.22,1.03,.83,1)
@@ -126,6 +263,22 @@ def art(api,cfg,materials,raw):
         links.new(dust.outputs[0],deposits.inputs[2])
         links.new(deposits.outputs[0],bs.inputs['Base Color'])
     rock[0]=primary
+    if divide:
+        geo=nodes.new('ShaderNodeNewGeometry')
+        separate=nodes.new('ShaderNodeSeparateXYZ')
+        links.new(geo.outputs['Position'],separate.inputs['Vector'])
+        fraction=nodes.new('ShaderNodeMapRange')
+        fraction.interpolation_type='SMOOTHERSTEP'
+        fraction.inputs['From Min'].default_value=divide['at']-divide['blend']*.5
+        fraction.inputs['From Max'].default_value=divide['at']+divide['blend']*.5
+        links.new(separate.outputs['X'],fraction.inputs['Value'])
+        tint=nodes.new('ShaderNodeMixRGB')
+        tint.blend_type='MULTIPLY'
+        tint.inputs[2].default_value=(1.20,.60,.85,1)
+        links.new(mix.outputs[0],tint.inputs[1])
+        links.new(fraction.outputs[0],tint.inputs[0])
+        links.new(tint.outputs[0],bs.inputs['Base Color'])
+        rock.extend(materials[name] for name in divide['eastern'])
     near_sides={1,2}
     last=size-1
     base_floor=-cfg['embed']
@@ -182,6 +335,10 @@ def art(api,cfg,materials,raw):
             a2=noise_vector(Vector((a*29.6,b*29.6,9.1)))[1]
             a3=noise_vector(Vector((a*71.3,b*71.3,2.61)))[2]
             irregular= .61*g+.35*a1+.16*a2+.054*a3
+            share=smooth((xy(side,u)[0]-divide['at'])/divide['blend']+.5) if divide else 0
+            if divide:
+                irregular+=share*.64*(abs(a1*.78+a2*.58)+a2*.42)-.090
+                irregular+=(1-share)*.10*math.sin(u*1.07+side)
             roughness=cfg['nearVariation'] if near else cfg['heightVariation']
             crown=(low+(high-low)*smooth(u/last))*(1-fade)+knob*(1+max(-.28,min(.28,irregular*roughness)))*fade
             if near: crown=max(cfg['nearClamp'][0],min(cfg['nearClamp'][1],crown))
@@ -213,6 +370,12 @@ def art(api,cfg,materials,raw):
                 if fall and side==fall['side'] and j<fall['face']:
                     du=abs(u+.5-fall['at'])
                     d+=fall['channel']*smooth(1-du/fall['half'])*math.sin(math.pi*level)
+                if divide and j not in (0,len(rings)-1):
+                    fault=abs(math.sin(u*1.6+level*7.0+side*.8))
+                    older=abs(math.sin(u*.82+level*5.3+side*.52))
+                    rift=share*divide['eastRift']*(1-fault)**4+(1-share)*divide['westRift']*(1-older)**5
+                    z+=fade*share*divide['roofTilt']*(.24 if near else .75)*math.sin(u*1.87+level*5.3)*level
+                    d+=fade*rift*min(j/3,1)*(.5+.5*level)
                 verts.append(p(side,u,d,z))
             if i:
                 step=len(rings)
@@ -224,13 +387,21 @@ def art(api,cfg,materials,raw):
             floor_lines.append(toe)
         step=len(rings)
         faces.extend([tuple(range(step-1,-1,-1)),tuple(range(n*step,(n+1)*step))])
-        ob=mesh('Jointed continuous sandstone escarpment',verts,faces,rock[0],True)
+        ob=mesh('Joined continuous rock escarpment',verts,faces,rock[0],True)
         for m in rock[1:]: ob.data.materials.append(m)
         for f in ob.data.polygons:
             k=f.index//step;i=f.index%step
             u=last*k/n
             wave=grain(side,u,1.3,5.7)
-            if not snow and i in cfg['strata'] and wave+grain(side,u,i*.43,6.9)>.37:
+            if divide:
+                e=smooth((xy(side,u)[0]-divide['at'])/divide['blend']+.5)
+                if e>.45 and i in cfg['strata'] and abs(math.sin(u*.75+i*.51))>.82 and wave>-.43:
+                    f.material_index=4
+                elif e>.65 and wave>.32 and i%4==2:
+                    f.material_index=5
+                elif e<.62 and i in cfg['strata'] and wave>.42:
+                    f.material_index=1
+            elif not snow and i in cfg['strata'] and wave+grain(side,u,i*.43,6.9)>.37:
                 f.material_index=3
             elif not snow and i%4==2 and wave>.48:
                 f.material_index=1
@@ -243,6 +414,10 @@ def art(api,cfg,materials,raw):
                 d=-cfg['toeDepth']-rng.uniform(.05,.78)
                 rx=rng.uniform(.09,.46)
                 shale('Embedded scree',p(side,t,d,.015),(rx,rx*rng.uniform(.49,.88),rng.uniform(.035,.12)),i*29+q,2,rock[(q+i)%len(rock)])
+        if divide:
+            nx,ny=offsets[side]
+            tx,ty=tangents[side]
+            divided_detail(api,cfg,materials,side,verts,n,step,last,Vector((nx,-ny,0)),Vector((tx,-ty,0)),p)
         if fall and side==fall['side']:
             fall_mesh(cfg,api,materials,ob,verts,n,step,last,p)
         if gate and side==gate['side']:
