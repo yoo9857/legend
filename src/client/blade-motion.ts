@@ -2,8 +2,9 @@ import { dirIndex, isoX, isoY } from './sprites.ts';
 
 export type BladeSwing = { born: number; direction: number };
 const sheets: Array<HTMLImageElement | undefined> = [];
-const offsets = [17.2, 27, 12.8, -2, 11.8, 25, 14.8, 3.3962];
-const scales = [1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.1782];
+const offsets = [12.2193, 12.2151, 12.2135, 12.2278, 12.2167, 12.2124, 12.2123, 12.21];
+const offsetsX = [5.3987, -0.8722, -2.098, 0.5731, 2.9258, -0.9227, 0.3359, 0.0315];
+const scales = [1.25789, 1.25858, 1.25954, 1.2603, 1.25961, 1.25832, 1.25825, 1.25778];
 let preloaded = false;
 
 export function loadBladeSwing(): void {
@@ -34,7 +35,7 @@ export function drawBladeSwing(ctx: CanvasRenderingContext2D, x: number, y: numb
   const f = scales[swing.direction];
   const dim = size * f;
   const y0 = y - (220 / 256) * dim + offsets[swing.direction] * size / 256;
-  ctx.drawImage(img, i * 256, 0, 256, 256, x - dim / 2, y0, dim, dim);
+  ctx.drawImage(img, i * 256, 0, 256, 256, x - dim / 2 + offsetsX[swing.direction] * size / 256, y0, dim, dim);
   return true;
 }
 
