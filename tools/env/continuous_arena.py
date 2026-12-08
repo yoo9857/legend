@@ -6,6 +6,57 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.noise import noise_vector
 
+def fall_mesh(cfg,api,materials,wall,wallverts,n,step,last,p):
+    fall=cfg['waterfall']
+    mesh,shale,strand=api['mesh'],api['shale'],api['strand']
+    stage=fall['side']
+    half=fall['half']
+    at=fall['at']-.5
+    first,lastcol=int((at-half)/last*n),int((at+half)/last*n)
+    rim=fall['face']
+    snow=materials['snow']
+    ice=materials[fall['material']]
+    pale=materials[fall['bright']]
+    surface=[]
+    mat=[]
+    faces=[]
+    for col in range(first,lastcol+1):
+        x=last*col/n
+        edge=(x-at)/half
+        envelope=1-min(1,abs(edge))**1.75
+        salt=math.sin(9*x)+.49*math.sin(27*x)
+        for row in range(rim):
+            q=wallverts[col*step+row]
+            foot=(1-row/(rim-1))**4
+            bulge=fall['flowDepth']*(.42+.58*envelope)+fall['pillowDepth']*(.31*salt+.19*math.sin(31*x+row*.27))*(1-foot)
+            y=q[1]-.035-bulge-foot*(.38+math.sin(edge*4)*.13)
+            z=q[2]-.011*(1-envelope)*((row*17+col)%11)
+            surface.append((q[0],y,z))
+            if row and col>first:
+                idx=len(surface)-1
+                faces.append((idx-rim-1,idx-rim,idx,idx-1))
+                mat.append(2 if envelope<.15+.07*math.sin(row*.48) or row>=rim-2 else 0)
+    flow=mesh('Frozen runnel conforming to alpine rock and lip',surface,faces,ice,True)
+    flow.data.materials.append(pale);flow.data.materials.append(snow)
+    for f,m in zip(flow.data.polygons,mat):f.material_index=m
+    sol=flow.modifiers.new('Frozen thickness','SOLIDIFY');sol.thickness=fall['pillowDepth'];sol.offset=1
+    bpy.context.view_layer.objects.active=flow
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    for i in range(12):
+        x=at+half*(-.90+i*.163)
+        col=round(x/last*n)
+        j=rim-4-(i*7)%5
+        if col<first or col>lastcol:continue
+        v=Vector(surface[(col-first)*rim+j])
+        strand('Icicle attached to frozen ledge',[v,v+Vector((.012,.028,-.18)),v+Vector((.026,.084,-(.25+(i*11%8)*.067)))],.022+((i*7)%6)*.006,pale)
+    for i in range(15):
+        theta=math.tau*i/15+.16*math.sin(i*13)
+        x=at+fall['poolWidth']*.75*math.cos(theta)
+        d=-.78-fall['poolLength']*(.54+.65*math.sin(theta))
+        radius=.09+(i*13%11)*.018
+        shale('Banked frozen plunge pool rubble',p(stage,x,d,.018),(radius*.70,radius*1.18,radius*.55),i*18,2,snow if i%4 else ice)
+
+
 def art(api,cfg,materials,raw):
     scene=api['scene']
     cam=api['cam']
@@ -19,7 +70,7 @@ def art(api,cfg,materials,raw):
     raw.mkdir(parents=True,exist_ok=True)
     rock=[materials[k] for k in cfg['materials']]
     primary=rock[0].copy()
-    primary.name='Sandstone continuous stratification'
+    primary.name='Continuous rock stratification'
     nodes,links=primary.node_tree.nodes,primary.node_tree.links
     co=next(n for n in nodes if n.bl_idname=='ShaderNodeTexCoord')
     coord=nodes.new('ShaderNodeVectorMath')
@@ -38,12 +89,42 @@ def art(api,cfg,materials,raw):
     links.new(col,mix.inputs[1])
     sand=nodes.new('ShaderNodeValToRGB')
     sand.color_ramp.elements[0].position=.22
-    sand.color_ramp.elements[0].color=(.37,.29,.19,1)
+    snow=cfg.get('snow')
+    fall=cfg.get('waterfall')
+    sand.color_ramp.elements[0].color=tuple(snow['rockTone'][0]) if snow else (.37,.29,.19,1)
     sand.color_ramp.elements[1].position=.78
-    sand.color_ramp.elements[1].color=(1.22,1.03,.83,1)
+    sand.color_ramp.elements[1].color=tuple(snow['rockTone'][1]) if snow else (1.22,1.03,.83,1)
     links.new(sediment.outputs['Fac'],sand.inputs[0])
     links.new(sand.outputs[0],mix.inputs[2])
     links.new(mix.outputs[0],bs.inputs['Base Color'])
+    if snow:
+        geometry=nodes.new('ShaderNodeNewGeometry')
+        xyz=nodes.new('ShaderNodeSeparateXYZ')
+        links.new(geometry.outputs['Normal'],xyz.inputs[0])
+        rough=nodes.new('ShaderNodeTexNoise')
+        rough.inputs['Scale'].default_value=snow['flakes'][0]
+        rough.inputs['Detail'].default_value=snow['flakes'][1]
+        links.new(co.outputs['Object'],rough.inputs['Vector'])
+        grain=nodes.new('ShaderNodeMath');grain.operation='MULTIPLY_ADD'
+        grain.inputs[1].default_value=snow['flakes'][2]
+        grain.inputs[2].default_value=-snow['flakes'][2]/2
+        links.new(rough.outputs['Fac'],grain.inputs[0])
+        tally=nodes.new('ShaderNodeMath');tally.operation='ADD'
+        links.new(xyz.outputs['Z'],tally.inputs[0]);links.new(grain.outputs[0],tally.inputs[1])
+        fuzzy=nodes.new('ShaderNodeMapRange')
+        fuzzy.interpolation_type='SMOOTHERSTEP'
+        fuzzy.inputs['From Min'].default_value=snow['flakes'][3]
+        fuzzy.inputs['From Max'].default_value=snow['flakes'][4]
+        links.new(tally.outputs[0],fuzzy.inputs['Value'])
+        dust=nodes.new('ShaderNodeValToRGB')
+        dust.color_ramp.elements[0].color=tuple(snow['white'][0])
+        dust.color_ramp.elements[1].color=tuple(snow['white'][1])
+        links.new(rough.outputs['Fac'],dust.inputs[0])
+        deposits=nodes.new('ShaderNodeMixRGB')
+        links.new(fuzzy.outputs[0],deposits.inputs[0])
+        links.new(mix.outputs[0],deposits.inputs[1])
+        links.new(dust.outputs[0],deposits.inputs[2])
+        links.new(deposits.outputs[0],bs.inputs['Base Color'])
     rock[0]=primary
     near_sides={1,2}
     last=size-1
@@ -106,6 +187,8 @@ def art(api,cfg,materials,raw):
             if near: crown=max(cfg['nearClamp'][0],min(cfg['nearClamp'][1],crown))
             if gate and side==gate['side']:
                 crown=max(crown,gate['backCrown']*smooth(1-abs(u+.5-gate['at'])/gate['backReach']))
+            if fall and side==fall['side']:
+                crown=max(crown,knob+(fall['backCrown']-knob)*smooth(1-abs(u+.5-fall['at'])/fall['backReach']))
             c0,c1=cfg['cornerDepth'][side],cfg['cornerDepth'][(side+1)%4]
             shell=(c0+(c1-c0)*smooth(u/last))*(1-fade)+(cfg['nearDepth'] if near else 1)*fade
             shelf=.14*math.sin(u*.61+side)+.19*math.sin(u*1.73+side)+.08*math.sin(u*3.79)
@@ -127,6 +210,9 @@ def art(api,cfg,materials,raw):
                     top=gate['spring']+gate['arch']*math.sqrt(max(0,1-(du/gate['half'])**2))
                     mask=smooth((gate['half']+.12-abs(du))/.37)*smooth((top+.19-z)/.44)
                     d+=gate['recess']*mask
+                if fall and side==fall['side'] and j<fall['face']:
+                    du=abs(u+.5-fall['at'])
+                    d+=fall['channel']*smooth(1-du/fall['half'])*math.sin(math.pi*level)
                 verts.append(p(side,u,d,z))
             if i:
                 step=len(rings)
@@ -144,9 +230,9 @@ def art(api,cfg,materials,raw):
             k=f.index//step;i=f.index%step
             u=last*k/n
             wave=grain(side,u,1.3,5.7)
-            if i in cfg['strata'] and wave+grain(side,u,i*.43,6.9)>.37:
+            if not snow and i in cfg['strata'] and wave+grain(side,u,i*.43,6.9)>.37:
                 f.material_index=3
-            elif i%4==2 and wave>.48:
+            elif not snow and i%4==2 and wave>.48:
                 f.material_index=1
         rng=random.Random(cfg['seed']+side*571)
         for i in range(round(last/cfg['screeSpacing'])):
@@ -157,6 +243,8 @@ def art(api,cfg,materials,raw):
                 d=-cfg['toeDepth']-rng.uniform(.05,.78)
                 rx=rng.uniform(.09,.46)
                 shale('Embedded scree',p(side,t,d,.015),(rx,rx*rng.uniform(.49,.88),rng.uniform(.035,.12)),i*29+q,2,rock[(q+i)%len(rock)])
+        if fall and side==fall['side']:
+            fall_mesh(cfg,api,materials,ob,verts,n,step,last,p)
         if gate and side==gate['side']:
             middle=gate['at']-.5
             half=gate['half']
@@ -242,5 +330,5 @@ def art(api,cfg,materials,raw):
             anchors.append((min(b0,b1),max(b0,b1),x,y))
         feet=[p(side,last*f,-cfg.get('heightFootInset',.5),0) for f in cfg['heightSamples']]
         profiles.append(dict(side=side,left=left,top=top,near=near,anchors=anchors,z=[round(side_heights[round(n*f)],4) for f in cfg['heightSamples']],foot=[(round(Vector(v).dot(right)*ppm),round(-Vector(v).dot(up)*ppm)) for v in feet]))
-    (raw/'walls.json').write_text(json.dumps(dict(kit=api['kit'],width=width,height=height,span=cfg['span'],profiles=profiles,cut=cfg['cut'],heightSamples=cfg['heightSamples'])),encoding='utf-8')
+    (raw/'walls.json').write_text(json.dumps(dict(kit=api['kit'],width=width,height=height,span=cfg['span'],profiles=profiles,cut=cfg['cut'],heightSamples=cfg['heightSamples'],seamSearch=cfg.get('seamSearch'))),encoding='utf-8')
 

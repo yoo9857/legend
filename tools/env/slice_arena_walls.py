@@ -22,9 +22,22 @@ for s in data['profiles']:
     gray=src[:,:,:3] @ np.array([.2126,.7152,.0722])
     runs=sorted(s['anchors'])
     joins=[]
+    cuts=[l-s['left'] for l,*_ in runs]
+    def seam_score(at):
+        jointly=alpha[:,at-6:at+6].all(axis=1)
+        if not np.any(jointly): return math.inf, math.inf
+        luma=gray[jointly,at-6:at+6]
+        jump=abs(float(luma[:,:6].mean()-luma[:,6:].mean()))
+        crest=abs(int(np.flatnonzero(alpha[:,at-1])[0])-int(np.flatnonzero(alpha[:,at])[0]))
+        return jump,crest
+    if data.get('seamSearch'):
+        radius,level=data['seamSearch']
+        for i,nominal in enumerate(cuts[1:],1):
+            options=[(x,*seam_score(x)) for x in range(nominal-radius,nominal+radius+1)]
+            cuts[i]=min(options,key=lambda v:(v[1]>=level or v[2]>3,abs(v[0]-nominal) if v[1]<level and v[2]<=3 else v[1],v[2]))[0]
     for i,(l,r,x,y) in enumerate(runs):
-        left=0 if i==0 else l-s['left']
-        right=picture.width if i+1==len(runs) else r-s['left']
+        left=0 if i==0 else cuts[i]
+        right=picture.width if i+1==len(runs) else cuts[i+1]
         a=picture.crop((left,0,right,picture.height))
         b=a.getchannel('A').getbbox()
         if b is None: raise ValueError(f'Empty side {side} strip {i}')

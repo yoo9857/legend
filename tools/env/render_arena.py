@@ -1523,6 +1523,6 @@ ground_json=json.dumps(dict(chunk=chunk,ox=ox,oy=oy,chunks=chunks),separators=('
 if round2:
     atlas=root/'src'/'client'/'arena-atlases'/f'{kit}.ts'
     with atlas.open('a',encoding='utf-8',newline='\n') as f:
-        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift','splitWall','lightTints','smoke','mistBand') if n in round2}
+        client={n:round2[n] for n in ('flat','flatStride','shadow','ambient','air','airTint','pulse','lightKeys','overhang','wallFeature','spindrift','snowFlakes','splitWall','lightTints','smoke','mistBand') if n in round2}
         f.write('\nimport type { Round2Art } from "../arena-atlas.ts";\n\nexport const ARENA_ROUND2: Round2Art = '+json.dumps(client,separators=(',',':'))+';\n')
 print(f'ARENA_RENDER_SECONDS {time.perf_counter()-started:.2f}',flush=True)

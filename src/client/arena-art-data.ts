@@ -201,23 +201,6 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
     ],
     "clusters": [
       [
-        "fixed",
-        36,
-        0.5,
-        [
-          [
-            "cornice_pass",
-            0,
-            0
-          ]
-        ],
-        1.45,
-        [
-          "exposed_scree",
-          "spindrift"
-        ]
-      ],
-      [
         "reserve",
         12,
         45,
