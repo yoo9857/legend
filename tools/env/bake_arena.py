@@ -247,7 +247,13 @@ def theme_ground(x,y):
         wet=clip((1-run)*10)
         strata=np.exp(-((course-.16)/.11)**2)-np.exp(-((course-.39)/.11)**2)
         cold=np.array(west['shadow'])+(np.array(west['base'])-np.array(west['shadow']))*basis[...,None]
-        cold+=(20*strata*(wet if refined else 1)+12*mid-12*wet)[...,None]
+        if west.get('brokenBeds'):
+            fissure,bedtone=bed(fractures,x+.21*mid-.14*broad,y+.17*broad)
+            chips_cut=clip(1-fissure/.063)
+            shelf=surface(x+11,y-14,.84)
+            cold+=(14*bedtone-22*chips_cut+10*mid+7*chips+5*shelf-9*wet)[...,None]
+        else:
+            cold+=(20*strata*(wet if refined else 1)+12*mid-12*wet)[...,None]
         line,tone=bed(slabs,x*east['scale']+.23*mid,y*east['scale']+.22*chips)
         hot=np.array(east['shadow'])+(np.array(east['base'])-np.array(east['shadow']))*basis[...,None]
         hot+=(19*tone+10*grit)[...,None]+np.exp(-((line-.087)/.067)**2)[...,None]*np.array(east['rim'])*.23

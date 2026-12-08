@@ -1563,6 +1563,34 @@ export const ARENA_ART_SETTINGS: Record<number, ArenaSettings> = {
           "stone-buckles",
           "restraint-scraps"
         ]
+      ],
+      [
+        "fixed",
+        32,
+        0.58,
+        [
+          [
+            "divide-post-far",
+            0,
+            0
+          ]
+        ],
+        0.67,
+        []
+      ],
+      [
+        "fixed",
+        32,
+        63.42,
+        [
+          [
+            "divide-post-near",
+            0,
+            0
+          ]
+        ],
+        0.59,
+        []
       ]
     ]
   },

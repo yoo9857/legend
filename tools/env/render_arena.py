@@ -611,6 +611,33 @@ def kit_shape(record,materials,seed):
                     faces.append((a0,a1,a1+steps,a0+steps))
         faces.extend([tuple(range(steps-1,-1,-1)),tuple(range((levels-1)*steps,levels*steps))])
         mesh('Broken grey granite mass',verts,faces,mat)
+    elif shape in ('fractured_pier','broken_spire'):
+        levels=(0,.14,.27,.43,.58,.73,.88,1)
+        steps=10
+        west=shape=='fractured_pier'
+        rand=random.Random(seed*173+543)
+        radii=[rand.uniform(.81,1.24) for _ in range(steps)]
+        verts=[]
+        faces=[]
+        notch=(seed%steps,(seed+1)%steps)
+        for j,t in enumerate(levels):
+            shell=(1.03,.96,.90,.93,.78,.59,.43,.20)[j] if west else (1.10,1.02,.81,.74,.60,.46,.30,.038)[j]
+            for k in range(steps):
+                angle=k*math.tau/steps
+                offset=rand.uniform(-.09,.09)
+                r=radii[k]+offset-(.34 if k in notch and 2<=j<=5 else 0)
+                zcut=rand.uniform(-.07,.07)*min(t*8,1-t+.1)
+                verts.append(pt(w*(.23*t*math.sin(seed)+.5*shell*math.cos(angle)*r),d*(.15*t+.5*shell*math.sin(angle)*r),h*max(.003,t+zcut)))
+                if j:
+                    b=(j-1)*steps+k
+                    c=(j-1)*steps+(k+1)%steps
+                    faces.extend([(b,c,c+steps),(b,c+steps,b+steps)] if (j+k)%2 else [(b,c,b+steps),(c,c+steps,b+steps)])
+        faces.extend([tuple(range(steps-1,-1,-1)),tuple(range((len(levels)-1)*steps,len(levels)*steps))])
+        ob=mesh('Eroded fractured pier' if west else 'Acute broken shoulder',verts,faces,mat,False)
+        for other in (stone,dark): ob.data.materials.append(other)
+        for poly in ob.data.polygons:
+            if (poly.index//2)%steps in notch: poly.material_index=2
+            elif rand.random()<.17: poly.material_index=1
     elif shape in ('rock','snow','moss'):
         shale(shape,pt(0,0,h*.38),(w*.54,d*.54,h*.59),seed,3,mat)
         if shape!='rock':
@@ -1033,6 +1060,34 @@ def sculpt_edge(profile,ms,k,axis,low):
             form('ridge_rock',u,-.61,-.17,(.76+j%2*.44) if k==1 else .90+j%2*.74,1.29,hh,'stone' if j%2 else 'rock',17*math.sin(j+k),k*11+j)
             form('slab',u,-.11,.01,.82,.65,.25,'basalt',17*math.cos(k+j),k+j)
             if j%2==0: form('slab',u+.87,-.20,.06,.77,.92,.38,'stone',24*math.sin(j+k),k+j)
+    elif style=='barrier' and profile.get('cutFaces'):
+        cut=profile['cutFaces']
+        west=k<cut['split']
+        h=(cut['westHeights'] if west else cut['eastHeights'])[k%cut['split']]
+        form('rock',-.02,-1.95,-.35,8.9,2.91,1.98+h*.29,'shadow',4*math.sin(k),k+90)
+        anchors=[]
+        for j in range(4):
+            u=-3.33+j*2.13+.27*math.sin(k*2.64+j*3.09)
+            v=-.66-.34*math.cos(k*.67+j*1.31)
+            hh=h*(.66+.58*math.sin(k+j*1.24)**2)
+            kind='fractured_pier' if west else 'broken_spire'
+            form(kind,u,v,-.23,1.69+.56*math.cos(j+k)**2,1.73,hh,'west' if west else 'hematite',-24+43*math.sin(k+j*2),k*11+j)
+            form('rock',u+.2,v-.35,-.22,1.61,1.35,.42+.2*math.sin(j+k)**2,'rock',-23*j,k*7+j)
+            if west:
+                form('fractured_pier',u-.30,v-.55,-.25,1.07,1.10,hh*.62,'rock',24*math.sin(k-j),k*13+j+9)
+                anchors.append((u,v+.61,hh*(.28+.07*math.cos(k-j))))
+            else:
+                for m in range(1+(k+j)%3):
+                    off=(m-.55)*.27
+                    form('crystal',u+off,v+.53+m*.103,.18+hh*(.17+.18*m),.27+.17*(m==0),.33,.53+hh*.22+(.19 if m==1 else 0),'orchid' if m!=1 else 'glow',(-1)**m*(17+8*j),k+j+m)
+        if west:
+            for j,(start,end) in enumerate(zip(anchors,anchors[1:])):
+                a,b,z=start; c,d,t=end
+                points=[local(a+(c-a)*u,b+(d-b)*u+.18*math.sin(math.pi*u),z+(t-z)*u-.30*math.sin(math.pi*u)) for u in (0,.2,.4,.6,.8,1)]
+                strand('Weighted seal rope',points,.032,ms['wood'])
+                strand('Worn rope highlight',[tuple(p[i]+(.024 if i==2 else 0) for i in range(3)) for p in points],.012,ms['paper'])
+                for m in (.24,.47,.72):
+                    form('seal',a+(c-a)*m,b+(d-b)*m+.19*math.sin(math.pi*m),z+(t-z)*m-.30*math.sin(math.pi*m)-.28,.23,.052,.31,'paper',-15+18*m,k+j)
     elif style=='barrier':
         if k<4:
             form('ridge_rock',-.47,-2.05,-.41,7.38,2.75,2.13+h*.48,'rock',-4*k,k)
